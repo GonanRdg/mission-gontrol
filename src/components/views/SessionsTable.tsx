@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Btn } from "~/components/ui/Btn";
 import { CardFrame } from "~/components/ui/CardFrame";
 import { STATUS_META } from "~/lib/design-meta";
-import { formatRelativeTime } from "~/lib/format-relative-time";
+import { formatRelativeTimeShort } from "~/lib/format-relative-time";
 import { isSentinelTitle } from "~/lib/task-sentinels";
 import type { Task } from "~/db/schema";
 import { TaskActions, type TaskActionsProps } from "./TaskActions";
@@ -109,7 +109,7 @@ export function SessionsTable({
                         </td>
                         <td className="mc-sessions-updated">
                           <time dateTime={new Date(task.updatedAt).toISOString()} title={new Date(task.updatedAt).toLocaleString()}>
-                            {formatRelativeTime(task.updatedAt)}
+                            {formatRelativeTimeShort(task.updatedAt)}
                           </time>
                         </td>
                         <td>

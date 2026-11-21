@@ -2920,9 +2920,20 @@ html[data-window-idle] .mc-pet * {
    is pointed at, focused or selected. Visibility (not display) keeps the
    column width fixed so rows never reflow on hover. */
 .mc-session-actions[data-layout="table"] .mc-btn {
+  --mc-btn-frame-border: 8px;
   width: 22px !important;
   height: 22px !important;
   min-width: 22px;
+  /* Both styles' ghost/accent rules set min-height from their own 28–36px
+     --mc-btn-height, which would stretch the 28px row. */
+  min-height: 22px !important;
+}
+
+/* The painted frame glow is too faint to read as focus on a 22px button;
+   match the row title's ring instead. Flat already draws its own ring. */
+:root:not([data-minimal="true"]) .mc-session-actions[data-layout="table"] .mc-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .mc-sessions-row .mc-session-actions[data-layout="table"] {
@@ -2954,7 +2965,7 @@ html[data-window-idle] .mc-pet * {
 }
 
 .mc-sessions-updated-col {
-  width: 72px;
+  width: 80px;
 }
 
 .mc-sessions-actions-col {
@@ -2971,7 +2982,7 @@ html[data-window-idle] .mc-pet * {
 }
 
 .mc-sessions-section th {
-  padding: 2px 10px;
+  padding: 0 10px;
   background: var(--surface-1);
   border-bottom: 1px solid var(--border);
 }
@@ -2997,7 +3008,10 @@ html[data-window-idle] .mc-pet * {
 }
 
 .mc-sessions-section-action .mc-btn {
-  height: 22px;
+  --mc-btn-padding-x: 8px;
+  --mc-btn-frame-border: 8px;
+  height: 22px !important;
+  min-height: 22px !important;
   font-size: 11px;
 }
 
@@ -3080,6 +3094,8 @@ html[data-window-idle] .mc-pet * {
 }
 
 .mc-sessions-updated {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-dim);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
