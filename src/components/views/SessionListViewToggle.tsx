@@ -18,8 +18,8 @@ export function SessionListViewToggle({
       title={label}
       onClick={() => onChange(layout === "table" ? "cards" : "table")}
       style={{
-        width: 40,
-        minWidth: 40,
+        width: 32,
+        minWidth: 32,
         paddingInline: 0,
         background: layout === "table" ? "var(--surface-2)" : undefined,
         color: layout === "table" ? "var(--text)" : undefined,

@@ -2966,11 +2966,11 @@ function ProjectPage() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 12,
-            rowGap: 10,
+            gap: 8,
+            rowGap: 6,
             flexWrap: "wrap",
-            margin: showGrid ? "-8px -8px 12px" : "-8px -8px 32px",
-            padding: "22px 24px 18px",
+            margin: showGrid ? "-8px -8px 8px" : "-8px -8px 12px",
+            padding: "12px 16px 10px",
             position: "relative",
             isolation: "isolate",
             zIndex: 2,
@@ -3333,7 +3333,7 @@ function ProjectPage() {
                   onClick={captureScreenshot}
                   onContextMenu={hideElementContextMenu("header-button:screenshot")}
                   aria-label="Capture a screenshot"
-                  style={{ width: 40, minWidth: 40, paddingInline: 0 }}
+                  style={{ width: 32, minWidth: 32, paddingInline: 0 }}
                 />
               </HotkeyTooltip>
             )}
@@ -3363,7 +3363,7 @@ function ProjectPage() {
                         ? "Project folder unavailable"
                         : "Find file in project"
                     }
-                    style={{ width: 40, minWidth: 40, paddingInline: 0 }}
+                    style={{ width: 32, minWidth: 32, paddingInline: 0 }}
                   />
                 </HotkeyTooltip>
               </span>
@@ -3429,7 +3429,7 @@ function ProjectPage() {
             aria-live="polite"
             aria-atomic="true"
             style={{
-              margin: "0 12px 28px",
+              margin: "0 12px 12px",
               padding: "10px 12px",
               border: "1px solid var(--border)",
               borderRadius: 8,
@@ -3447,7 +3447,7 @@ function ProjectPage() {
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: 48,
+            gap: sessionListLayout === "table" ? 8 : 48,
             paddingInline: 12,
             boxSizing: "border-box",
           }}

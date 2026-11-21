@@ -77,6 +77,12 @@ export function SessionsTable({
                         key={task.id}
                         className="mc-sessions-row"
                         data-selected={selected ? "true" : undefined}
+                        data-attention={
+                          !task.archived &&
+                          (task.status === "needs-input" || task.status === "interrupted")
+                            ? "true"
+                            : undefined
+                        }
                       >
                         <td className="mc-sessions-name">
                           <button
@@ -85,9 +91,10 @@ export function SessionsTable({
                             onClick={() => actions.onToggle(task.id)}
                             aria-label={`Open terminal for ${task.title}`}
                             aria-pressed={selected}
+                            title={task.title}
                             data-sentinel={isSentinelTitle(task.title) ? "true" : undefined}
                           >
-                            {task.title}
+                            <span className="mc-sessions-open-title">{task.title}</span>
                           </button>
                         </td>
                         <td>
@@ -124,7 +131,7 @@ export function SessionsTable({
         </div>
       </CardFrame>
       {hiddenCount > 0 && (
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: 6 }}>
           <Btn variant="ghost" onClick={() => setShowAll(true)}>Show all {tasks.length}</Btn>
         </div>
       )}

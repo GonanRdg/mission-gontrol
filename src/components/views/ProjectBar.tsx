@@ -27,6 +27,7 @@ import {
   getGroupRailCluster,
   usesDirectRailProjectShortcuts,
 } from "~/lib/rail-projects";
+import { createBooleanPreferenceCache } from "~/lib/boolean-preference-cache";
 import { shouldFlashPinnedProjectLogo } from "./project-bar-activity";
 import { getPinnedProjectStatusDots } from "./project-bar-status-dots";
 
@@ -39,6 +40,20 @@ const ICON_SIZE = 40;
 const GAP = 8;
 const DIVIDER_HEIGHT = 2;
 const GROUP_LABEL_HEIGHT = 20;
+// Labeled rail: one row per project (monogram chip + full name).
+const LABELED_BAR_WIDTH = 184;
+const LABELED_ITEM_HEIGHT = 30;
+const LABELED_ICON_SIZE = 20;
+const LABELED_GAP = 2;
+
+export const railLabelsPreference = createBooleanPreferenceCache("mc:projectRailLabels");
+
+// Drag math reads the rail's live row gap so it matches whichever mode rendered.
+function railGap(bar: HTMLElement | null): number {
+  if (!bar) return GAP;
+  const value = parseFloat(getComputedStyle(bar).rowGap);
+  return Number.isFinite(value) ? value : GAP;
+}
 // Settle: how long a dropped group cluster takes to ease into its final slot
 // before the reorder is committed to the DOM.
 const GROUP_SETTLE_MS = 200;
@@ -72,6 +87,18 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   const { data: settings } = useSettings();
   const { hasRunningLaunchForProject } = useUserTerminals();
   const minimal = settings?.minimalTheme ?? false;
+  // Labels default on; the stored choice is read after mount so SSR and the
+  // first client render agree.
+  const [labeled, setLabeled] = useState(true);
+  useEffect(() => {
+    if (railLabelsPreference.has()) setLabeled(railLabelsPreference.read());
+  }, []);
+  const toggleLabeled = useCallback(() => {
+    setLabeled((current) => {
+      railLabelsPreference.write(!current);
+      return !current;
+    });
+  }, []);
   const invalidateProjects = useCallback(
     () => queryClient.invalidateQueries({ queryKey: queryKeys.projects }),
     [queryClient]
@@ -333,7 +360,8 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
       if (fromRow < 0) return;
       const draggedRect = rows[fromRow]!;
       const fromCluster = draggedRect.cluster;
-      const rowShift = draggedRect.height + GAP;
+      const gap = railGap(bar);
+      const rowShift = draggedRect.height + gap;
       // Every position the tile can land in: right after a header (top of that
       // cluster — including OTHER groups' headers, which is how a tile moves
       // between groups) or right after any other tile. Slot tops are measured
@@ -360,7 +388,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
           if (row.kind === "tile") tileCount++;
           slots.push({
             afterRow: i,
-            top: adjTop + row.height + GAP,
+            top: adjTop + row.height + gap,
             cluster: row.cluster,
             flatIndex: tileCount,
           });
@@ -556,7 +584,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
       const fromVis = rects.findIndex((rect) => rect.id === groupId);
       if (fromVis < 0 || rects.length < 2) return;
       const draggedRect = rects[fromVis]!;
-      const blockShift = draggedRect.height + GAP;
+      const blockShift = draggedRect.height + railGap(bar);
       // The block can only travel within the reorderable range — it can't be
       // dragged above the first group, below the last one, or over Ungrouped
       // (which has no handle and no slot).
@@ -693,18 +721,24 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   // project digits are direct Cmd/Ctrl shortcuts.
   const directProjectShortcuts = usesDirectRailProjectShortcuts(groups, activeGroup);
   const showClusterLabels = !directProjectShortcuts;
-  const PAD_TOP = minimal ? 18 : 12;
-  const PAD_X = minimal ? 4 : 8;
-  const BAR_WIDTH = minimal ? 72 : 96;
-  const IDLE_ITEM_WIDTH = ITEM_HEIGHT;
-  const ITEM_RADIUS = minimal ? 9 : 10;
+  const PAD_TOP = labeled ? 8 : minimal ? 18 : 12;
+  const PAD_X = minimal ? 4 : labeled ? 6 : 8;
+  const BAR_WIDTH = labeled ? LABELED_BAR_WIDTH : minimal ? 72 : 96;
+  const itemHeight = labeled ? LABELED_ITEM_HEIGHT : ITEM_HEIGHT;
+  const iconSize = labeled ? LABELED_ICON_SIZE : ICON_SIZE;
+  const gap = labeled ? LABELED_GAP : GAP;
+  const IDLE_ITEM_WIDTH = itemHeight;
+  const ITEM_RADIUS = labeled ? 6 : minimal ? 9 : 10;
   const HOTKEY_BADGE_RADIUS = minimal ? 0 : 4;
   const activeProject = activeIndex >= 0 ? visible[activeIndex] : null;
   const activeStatusDots = activeProject
     ? getPinnedProjectStatusDots(activeProject.taskCounts)
     : [];
-  const activeItemWidth =
-    activeProject && activeStatusDots.length > 0 ? ITEM_WIDTH : IDLE_ITEM_WIDTH;
+  const activeItemWidth = labeled
+    ? BAR_WIDTH - PAD_X * 2
+    : activeProject && activeStatusDots.length > 0
+      ? ITEM_WIDTH
+      : IDLE_ITEM_WIDTH;
   // The highlight ring rides along with whichever cluster holds the selected
   // tile — glued to the pointer if that cluster is being dragged, easing aside
   // with it if it's displaced.
@@ -732,11 +766,11 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   {
     let y = 0;
     railClusters.forEach((cluster, clusterIndex) => {
-      if (showClusterLabels) y += GROUP_LABEL_HEIGHT + GAP;
-      else if (clusterIndex > 0) y += DIVIDER_HEIGHT + GAP;
+      if (showClusterLabels) y += GROUP_LABEL_HEIGHT + gap;
+      else if (clusterIndex > 0) y += DIVIDER_HEIGHT + gap;
       for (let i = 0; i < cluster.projects.length; i++) {
         itemOffsets.push(y);
-        y += ITEM_HEIGHT + GAP;
+        y += itemHeight + gap;
       }
     });
   }
@@ -760,8 +794,8 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
         flexShrink: 0,
         display: "flex",
         flexDirection: "column",
-        alignItems: "center",
-        gap: GAP,
+        alignItems: labeled ? "stretch" : "center",
+        gap,
         padding: `${PAD_TOP}px ${PAD_X}px`,
         overflowX: "hidden",
         overflowY: "auto",
@@ -778,10 +812,10 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
           style={{
             position: "absolute",
             top: PAD_TOP,
-            left: "50%",
+            left: labeled ? PAD_X : "50%",
             width: activeItemWidth,
-            height: ITEM_HEIGHT,
-            marginLeft: -activeItemWidth / 2,
+            height: itemHeight,
+            marginLeft: labeled ? 0 : -activeItemWidth / 2,
             borderRadius: ITEM_RADIUS,
             border: "2px solid color-mix(in srgb, var(--accent) 88%, black)",
             background: "transparent",
@@ -876,7 +910,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {shortGroupName(cluster.label)}
+                  {labeled ? cluster.label : shortGroupName(cluster.label)}
                 </span>
               );
               if (isUngrouped) {
@@ -890,10 +924,10 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                       maxWidth: "100%",
                       display: "flex",
                       alignItems: "center",
-                      justifyContent: "center",
+                      justifyContent: labeled ? "flex-start" : "center",
                       gap: 5,
                       flexShrink: 0,
-                      padding: "0 6px",
+                      padding: labeled ? "0 6px 0 12px" : "0 6px",
                       borderRadius: 6,
                       transform: `translateY(${headerOffset}px)`,
                       background: isDropTarget
@@ -945,10 +979,10 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                     maxWidth: "100%",
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "center",
+                    justifyContent: labeled ? "flex-start" : "center",
                     gap: 5,
                     flexShrink: 0,
-                    padding: "0 6px",
+                    padding: labeled ? "0 6px 0 12px" : "0 6px",
                     borderRadius: 6,
                     cursor: isDraggingGroup ? "grabbing" : "grab",
                     touchAction: "none",
@@ -1018,7 +1052,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                 aria-label={cluster.label}
                 title={cluster.label}
                 style={{
-                  width: 34,
+                  width: labeled ? "100%" : 34,
                   height: DIVIDER_HEIGHT,
                   borderRadius: 2,
                   background: cluster.color ?? "var(--border-strong)",
@@ -1106,7 +1140,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
             }}
             onDragStart={(e) => e.preventDefault()}
             onMouseEnter={(e) => {
-              if (disabled || projectDrag || groupDrag) return;
+              if (labeled || disabled || projectDrag || groupDrag) return;
               showHoverLabel(project.name, e);
             }}
             onKeyDown={(e) => {
@@ -1130,10 +1164,11 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
             className="mc-pinned-tile"
             style={{
               position: "relative",
-              width: hasStatusDots ? ITEM_WIDTH : IDLE_ITEM_WIDTH,
-              height: ITEM_HEIGHT,
+              width: labeled ? "100%" : hasStatusDots ? ITEM_WIDTH : IDLE_ITEM_WIDTH,
+              height: itemHeight,
               flexShrink: 0,
-              padding: hasStatusDots ? "4px 6px 4px 14px" : 4,
+              padding: labeled ? "0 6px" : hasStatusDots ? "4px 6px 4px 14px" : 4,
+              gap: labeled ? 8 : undefined,
               borderRadius: ITEM_RADIUS,
               zIndex: isDragging ? 6 : isActive ? 3 : clusterDragging ? 5 : 1,
               cursor: clusterDragging
@@ -1166,9 +1201,58 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
               ["WebkitUserDrag" as any]: "none",
               display: "flex",
               alignItems: "center",
-              justifyContent: "center",
+              justifyContent: labeled ? "flex-start" : "center",
             }}
           >
+            {labeled ? (
+              <>
+                <span
+                  aria-hidden
+                  className={`pinned-project-logo-surface${logoShouldFlash ? " pinned-project-logo-surface--running" : ""}`}
+                  style={{
+                    width: iconSize,
+                    height: iconSize,
+                    borderRadius: iconSize * 0.22,
+                    flexShrink: 0,
+                    display: "inline-flex",
+                    pointerEvents: "none",
+                  }}
+                >
+                  <ProjectIcon project={project} size={iconSize} />
+                </span>
+                <span
+                  className="mc-rail-name"
+                  data-active={isActive ? "true" : undefined}
+                >
+                  {project.name}
+                </span>
+                {(statusDots.length > 0 || launchRunning || needsInputCount > 0 || hotkey) && (
+                  <span aria-hidden className="mc-rail-meta">
+                    {launchRunning && (
+                      <span className="mc-rail-launch">
+                        <Icon name="play" size={8} />
+                      </span>
+                    )}
+                    {statusDots.map((status, dot) => (
+                      <span
+                        key={`${status}-${dot}`}
+                        className="mc-rail-dot"
+                        data-status={status}
+                      />
+                    ))}
+                    {needsInputCount > 0 && (
+                      <CircleAlert
+                        className="mc-needs-input-badge mc-rail-needs"
+                        size={12}
+                        strokeWidth={2.4}
+                      />
+                    )}
+                    {hotkey && <span className="mc-rail-hotkey">{hotkey}</span>}
+                  </span>
+                )}
+              </>
+            ) : (
+            <>
             {statusDots.length > 0 && (
               <span
                 aria-hidden
@@ -1302,12 +1386,25 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                 {hotkey}
               </span>
             )}
+            </>
+            )}
           </button>
         );
           })}
         </Fragment>
         );
       })}
+      <button
+        type="button"
+        className="mc-rail-toggle"
+        data-labeled={labeled ? "true" : undefined}
+        onClick={toggleLabeled}
+        aria-pressed={labeled}
+        aria-label={labeled ? "Show project icons only" : "Show project names"}
+        title={labeled ? "Show project icons only" : "Show project names"}
+      >
+        <Icon name={labeled ? "chevron-left" : "chevron-right"} size={12} />
+      </button>
       {menu && (
         <ContextMenuPopover
           anchor={menu}

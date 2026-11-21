@@ -56,7 +56,7 @@ export function TaskColumn({
   const hiddenCount = tasks.length - visibleTasks.length;
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
         <span
           style={{
             width: 7,
