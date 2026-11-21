@@ -723,7 +723,13 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   const showClusterLabels = !directProjectShortcuts;
   const PAD_TOP = labeled ? 8 : minimal ? 18 : 12;
   const PAD_X = minimal ? 4 : labeled ? 6 : 8;
-  const BAR_WIDTH = labeled ? LABELED_BAR_WIDTH : minimal ? 72 : 96;
+  // Painted CardFrame draws a 16px border-image ring inside the width; the
+  // labeled rail adds it on top so painted rows get the same name room as flat.
+  const BAR_WIDTH = labeled
+    ? LABELED_BAR_WIDTH + (minimal ? 0 : 32)
+    : minimal
+      ? 72
+      : 96;
   const itemHeight = labeled ? LABELED_ITEM_HEIGHT : ITEM_HEIGHT;
   const iconSize = labeled ? LABELED_ICON_SIZE : ICON_SIZE;
   const gap = labeled ? LABELED_GAP : GAP;
@@ -734,11 +740,8 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   const activeStatusDots = activeProject
     ? getPinnedProjectStatusDots(activeProject.taskCounts)
     : [];
-  const activeItemWidth = labeled
-    ? BAR_WIDTH - PAD_X * 2
-    : activeProject && activeStatusDots.length > 0
-      ? ITEM_WIDTH
-      : IDLE_ITEM_WIDTH;
+  const activeItemWidth =
+    activeProject && activeStatusDots.length > 0 ? ITEM_WIDTH : IDLE_ITEM_WIDTH;
   // The highlight ring rides along with whichever cluster holds the selected
   // tile — glued to the pointer if that cluster is being dragged, easing aside
   // with it if it's displaced.
@@ -812,8 +815,11 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
           style={{
             position: "absolute",
             top: PAD_TOP,
+            // Labeled rows span the content box; insetting from both padding
+            // edges tracks it through the painted frame border and a scrollbar.
             left: labeled ? PAD_X : "50%",
-            width: activeItemWidth,
+            right: labeled ? PAD_X : undefined,
+            width: labeled ? undefined : activeItemWidth,
             height: itemHeight,
             marginLeft: labeled ? 0 : -activeItemWidth / 2,
             borderRadius: ITEM_RADIUS,
@@ -1398,9 +1404,14 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
         type="button"
         className="mc-rail-toggle"
         data-labeled={labeled ? "true" : undefined}
-        onClick={toggleLabeled}
+        onClick={() => {
+          // The floating label sits at the icon rail's edge; drop it before the rail widens.
+          clearHoverLabel();
+          toggleLabeled();
+        }}
+        // aria-pressed needs a fixed name: "pressed" must mean names are shown.
         aria-pressed={labeled}
-        aria-label={labeled ? "Show project icons only" : "Show project names"}
+        aria-label="Show project names"
         title={labeled ? "Show project icons only" : "Show project names"}
       >
         <Icon name={labeled ? "chevron-left" : "chevron-right"} size={12} />
