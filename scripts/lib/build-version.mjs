@@ -2,19 +2,16 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Release cadence (see .github/workflows/auto-tag-release.yml): every green push
-// to main gets `npm version patch`, a `chore(release): vX.Y.Z` commit and a v*
-// tag. So package.json on main always holds the *last released* version, and the
-// next release from any work in progress is its patch successor.
+// Versions are calver `YYYY.M.D` (docs/agents/release.md); package.json holds
+// the *last released* version. A build installed straight onto this machine is
+// named after the day it was built, marked as a local prerelease:
 //
-// A build installed straight onto this machine is therefore named after the
-// release it is on the way to, marked as a local prerelease of it:
+//   2026.11.23-local.22.g1a2b3c4          22 commits past the last release
+//   2026.11.23-local.22.g1a2b3c4.dirty    …with uncommitted changes in the tree
 //
-//   0.49.1-local.22.g1a2b3c4          22 commits past v0.49.0, at 1a2b3c4
-//   0.49.1-local.22.g1a2b3c4.dirty    …with uncommitted changes in the tree
-//
-// Ordering is honest in both directions: it sorts above the release it was cut
-// from, and below the release that supersedes it. The `-local.` marker is what
+// When today is not after the last release (a release cut today, or a clock
+// behind it), the build takes the release's patch successor instead, so it
+// still sorts above the release it was cut from. The `-local.` marker is what
 // switches the auto-updater off (electron/update-manager.ts) so a published
 // build never silently replaces one of these.
 
@@ -34,14 +31,29 @@ export function nextPatch(version) {
   return `${major}.${minor}.${Number(patch) + 1}`;
 }
 
+/** Local calendar date as calver `YYYY.M.D` (no zero padding). */
+export function calverDate(date) {
+  return `${date.getFullYear()}.${date.getMonth() + 1}.${date.getDate()}`;
+}
+
+function isAfter(a, b) {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] > pb[i];
+  }
+  return false;
+}
+
 /**
  * Version to stamp on a locally installed build, plus the parts it was derived
  * from (for logging).
  */
-export function localBuildVersion(repoRoot) {
+export function localBuildVersion(repoRoot, now = new Date()) {
   const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
   const lastRelease = pkg.version;
-  const target = nextPatch(lastRelease);
+  const today = calverDate(now);
+  const target = isAfter(today, lastRelease) ? today : nextPatch(lastRelease);
 
   const releaseCommit = git(repoRoot, ["log", "-1", "--format=%H", "--grep", RELEASE_COMMIT_GREP]);
   const aheadRaw = releaseCommit

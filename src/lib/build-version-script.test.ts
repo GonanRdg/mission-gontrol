@@ -8,8 +8,9 @@ import { isNewerSemver } from "~/shared/semver";
 // @ts-expect-error The build-version helper is a Node .mjs script; tests exercise its exports.
 const buildVersion = await import("../../scripts/lib/build-version.mjs");
 
-const { localBuildVersion, nextPatch } = buildVersion as {
-  localBuildVersion: (repoRoot: string) => {
+const { localBuildVersion, nextPatch, calverDate } = buildVersion as {
+  calverDate: (date: Date) => string;
+  localBuildVersion: (repoRoot: string, now?: Date) => {
     version: string;
     lastRelease: string;
     target: string;
@@ -49,16 +50,21 @@ type Stamp = ReturnType<typeof localBuildVersion>;
 // Building the fixture repos costs a handful of `git` spawns each, which blows
 // the default 5s test timeout when the whole suite runs in parallel. Build them
 // once, then assert against the stamps.
+// Local midday, so the calendar date is the same in every timezone the suite runs in.
+const TODAY = new Date(2026, 10, 23, 12);
+
 let aheadOfRelease: Stamp;
 let onReleaseCommit: Stamp;
+let releasedToday: Stamp;
 let dirtyTree: Stamp;
 
 beforeAll(() => {
-  const repo = makeRepo("0.49.0", 3);
-  aheadOfRelease = localBuildVersion(repo);
-  onReleaseCommit = localBuildVersion(makeRepo("0.48.36", 0));
+  const repo = makeRepo("2026.10.29", 3);
+  aheadOfRelease = localBuildVersion(repo, TODAY);
+  onReleaseCommit = localBuildVersion(makeRepo("2026.11.20", 0), TODAY);
+  releasedToday = localBuildVersion(makeRepo("2026.11.23", 1), TODAY);
   writeFileSync(join(repo, "scratch.txt"), "wip");
-  dirtyTree = localBuildVersion(repo);
+  dirtyTree = localBuildVersion(repo, TODAY);
 }, 60_000);
 
 afterAll(() => {
@@ -78,17 +84,29 @@ describe("nextPatch", () => {
   });
 });
 
+describe("calverDate", () => {
+  it("formats the local date without zero padding", () => {
+    expect(calverDate(new Date(2026, 0, 5, 12))).toBe("2026.1.5");
+    expect(calverDate(TODAY)).toBe("2026.11.23");
+  });
+});
+
 describe("localBuildVersion", () => {
-  it("names the build after the release it is on the way to", () => {
-    expect(aheadOfRelease.lastRelease).toBe("0.49.0");
-    expect(aheadOfRelease.target).toBe("0.49.1");
+  it("names the build after the day it was built", () => {
+    expect(aheadOfRelease.lastRelease).toBe("2026.10.29");
+    expect(aheadOfRelease.target).toBe("2026.11.23");
     expect(aheadOfRelease.ahead).toBe(3);
     expect(aheadOfRelease.dirty).toBe(false);
-    expect(aheadOfRelease.version).toMatch(/^0\.49\.1-local\.3\.g[0-9a-f]{7}$/);
+    expect(aheadOfRelease.version).toMatch(/^2026\.11\.23-local\.3\.g[0-9a-f]{7}$/);
   });
 
   it("counts zero commits ahead on the release commit itself", () => {
-    expect(onReleaseCommit.version).toMatch(/^0\.48\.37-local\.0\.g[0-9a-f]{7}$/);
+    expect(onReleaseCommit.version).toMatch(/^2026\.11\.23-local\.0\.g[0-9a-f]{7}$/);
+  });
+
+  it("falls back to the release's patch successor when it was released today", () => {
+    expect(releasedToday.target).toBe("2026.11.24");
+    expect(isNewerSemver(releasedToday.version, "2026.11.23")).toBe(true);
   });
 
   it("marks an uncommitted tree", () => {
@@ -96,12 +114,9 @@ describe("localBuildVersion", () => {
     expect(dirtyTree.version.endsWith(".dirty")).toBe(true);
   });
 
-  it("keeps the academy update check quiet until upstream passes the target release", () => {
-    // isNewerSemver compares numeric cores only, so a published 0.49.0 or
-    // 0.49.1 does not read as an update over 0.49.1-local.N — 0.49.2 does.
-    expect(isNewerSemver("0.49.0", aheadOfRelease.version)).toBe(false);
-    expect(isNewerSemver("0.49.1", aheadOfRelease.version)).toBe(false);
-    expect(isNewerSemver("0.49.2", aheadOfRelease.version)).toBe(true);
+  it("sorts above the release it was cut from", () => {
+    expect(isNewerSemver(aheadOfRelease.version, "2026.10.29")).toBe(true);
+    expect(isNewerSemver("2026.10.29", aheadOfRelease.version)).toBe(false);
   });
 
   it("carries the `-local.<n>` prerelease the updater keys off", () => {
