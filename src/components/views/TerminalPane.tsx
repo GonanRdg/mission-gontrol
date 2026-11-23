@@ -149,6 +149,7 @@ import { AGENT_REGISTRY } from "~/shared/agents";
 import { LOCAL_SCOPE_ID } from "~/shared/sandbox";
 import { toast } from "sonner";
 import { useSuspendAppDragRegion } from "~/lib/use-dismissable-menu";
+import { isKeyboardFocusClaimed } from "~/lib/focus-zones";
 
 async function resolveMcEnv(electron: NonNullable<ReturnType<typeof getElectron>>) {
   try {
@@ -1497,7 +1498,9 @@ export function TerminalPane({
       };
 
       cache.set(surface);
-      term.focus();
+      // A rail/session-list focus the user put there on purpose outranks the
+      // new terminal; the terminal still takes focus when the user opens it.
+      if (!isKeyboardFocusClaimed()) term.focus();
       rafHandle = window.requestAnimationFrame(() => ensurePty());
       detachMount = bindMount(surface);
     })().finally(() => releaseBuildTurn?.());

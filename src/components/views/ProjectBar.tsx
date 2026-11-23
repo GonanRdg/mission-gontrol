@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { useRouter } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +29,12 @@ import {
 } from "~/lib/rail-projects";
 import { createBooleanPreferenceCache } from "~/lib/boolean-preference-cache";
 import { useResizablePanel } from "~/lib/use-resizable-panel";
+import {
+  claimKeyboardFocus,
+  focusSessionListWhenReady,
+  isRovingKey,
+  nextRovingIndex,
+} from "~/lib/focus-zones";
 import { shouldFlashPinnedProjectLogo } from "./project-bar-activity";
 import { getPinnedProjectStatusDots } from "./project-bar-status-dots";
 
@@ -85,6 +91,7 @@ type RailRow = {
 // flips or its own query subscriptions move, never just because the shell did.
 export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disabled?: boolean }) {
   const router = useRouter();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const queryClient = useQueryClient();
   const { data: projects } = useScopedProjects();
   const { data: sandboxState } = useSandboxes();
@@ -239,6 +246,51 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
     .filter((project) => project.pinned)
     .map((project) => project.id);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // Roving tabindex: the rail is one tab stop. The last tile focused inside
+  // the rail keeps it; once focus leaves, the next Tab-in lands on the active
+  // project again.
+  const [rovingId, setRovingId] = useState<string | null>(null);
+  // A keyboard reorder can re-insert the focused tile's DOM node (React moves
+  // it when it goes down), which drops focus to <body>. The reorder renders a
+  // tick or two after the keypress, so the request lives briefly and only
+  // restores focus that was dropped, never focus the user moved elsewhere.
+  const refocusTileRef = useRef<{ id: string; until: number } | null>(null);
+  useEffect(() => {
+    const pending = refocusTileRef.current;
+    if (!pending) return;
+    const focused = document.activeElement;
+    if (Date.now() > pending.until || (focused && focused !== document.body && !focused.matches(
+      `[data-rail-tile][data-project-id="${CSS.escape(pending.id)}"]`,
+    ))) {
+      refocusTileRef.current = null;
+      return;
+    }
+    if (focused && focused !== document.body) return;
+    refocusTileRef.current = null;
+    barRef.current
+      ?.querySelector<HTMLElement>(`[data-rail-tile][data-project-id="${CSS.escape(pending.id)}"]`)
+      ?.focus();
+  });
+  const cancelSessionFocusRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelSessionFocusRef.current?.(), []);
+  // Enter: open the project and hand keyboard focus to its session list.
+  const openProjectFromRail = useCallback(
+    (projectId: string) => {
+      cancelSessionFocusRef.current?.();
+      // Hold the rail tile until the list mounts, so the board autofocus and
+      // terminal builds on the new route do not take it first.
+      const tile = document.activeElement;
+      if (tile) claimKeyboardFocus(tile);
+      void router.navigate({ to: "/projects/$id", params: { id: projectId } });
+      cancelSessionFocusRef.current = focusSessionListWhenReady(projectId);
+    },
+    [router],
+  );
+  const moveRailFocus = useCallback((from: HTMLElement, key: Parameters<typeof nextRovingIndex>[2]) => {
+    const tiles = Array.from(barRef.current?.querySelectorAll<HTMLElement>("[data-rail-tile]") ?? []);
+    const next = nextRovingIndex(tiles.indexOf(from), tiles.length, key);
+    if (next != null) tiles[next]!.focus();
+  }, []);
 
   useEffect(() => {
     setProjectDrag(null);
@@ -730,8 +782,14 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   // into it from that isolated view.
   if (railClusters.length === 0) return null;
 
-  const activeId = router.state.location.pathname.match(/^\/projects\/([^/]+)/)?.[1];
+  const activeId = pathname.match(/^\/projects\/([^/]+)/)?.[1];
   const activeIndex = visible.findIndex((p) => p.id === activeId);
+  const tabStopId =
+    rovingId && visibleById.has(rovingId)
+      ? rovingId
+      : activeIndex >= 0
+        ? visible[activeIndex]!.id
+        : visible[0]?.id;
 
   // Group-number labels only earn their space when a real group exists. With
   // no groups, the lone synthetic Ungrouped cluster becomes a flat rail and
@@ -805,6 +863,17 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
       glow
       role="navigation"
       className="mc-project-rail"
+      data-focus-zone="rail"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setRovingId(null);
+      }}
+      onClick={(e) => {
+        // A click on the rail's empty area keeps keyboard focus in the rail.
+        if ((e.target as HTMLElement).closest("button")) return;
+        barRef.current
+          ?.querySelector<HTMLElement>('[data-rail-tile][tabindex="0"]')
+          ?.focus({ preventScroll: true });
+      }}
       aria-label={groupScoped ? `${railLabel} projects` : "Pinned projects"}
       aria-disabled={disabled || undefined}
       onMouseLeave={clearHoverLabel}
@@ -984,6 +1053,8 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                   aria-label={headerTitle}
                   aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown"
                   className="mc-group-header"
+                  // Out of the tab order: the rail is one tab stop (its tiles).
+                  tabIndex={-1}
                   onPointerDown={(e) => {
                     if (disabled) return;
                     startGroupPointerDrag(cluster.key, e);
@@ -1156,6 +1227,9 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
             data-pinned-item={project.pinned ? true : undefined}
             data-cluster-id={cluster.key}
             data-project-id={project.id}
+            data-rail-tile
+            tabIndex={project.id === tabStopId ? 0 : -1}
+            onFocus={() => setRovingId(project.id)}
             title={tooltip}
             aria-label={tooltip}
             aria-keyshortcuts={project.pinned ? "Shift+ArrowUp Shift+ArrowDown" : undefined}
@@ -1170,16 +1244,32 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
               showHoverLabel(project.name, e);
             }}
             onKeyDown={(e) => {
-              if (disabled || !project.pinned) return;
-              if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-              e.preventDefault();
-              movePinnedProjectByKeyboard(project.id, e.key === "ArrowUp" ? -1 : 1);
+              if (disabled || e.metaKey || e.ctrlKey || e.altKey) return;
+              if (e.shiftKey) {
+                if (!project.pinned || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                e.preventDefault();
+                refocusTileRef.current = { id: project.id, until: Date.now() + 1000 };
+                movePinnedProjectByKeyboard(project.id, e.key === "ArrowUp" ? -1 : 1);
+                return;
+              }
+              // Arrows/Home/End only move focus; Enter (and ArrowRight) open the
+              // project into its session list. Space stays the native click:
+              // open the project, keep focus on the rail.
+              if (isRovingKey(e.key)) {
+                e.preventDefault();
+                moveRailFocus(e.currentTarget, e.key);
+              } else if (e.key === "Enter" || e.key === "ArrowRight") {
+                e.preventDefault();
+                openProjectFromRail(project.id);
+              }
             }}
-            onClick={() => {
+            onClick={(e) => {
               if (suppressClickRef.current) {
                 suppressClickRef.current = false;
                 return;
               }
+              // Click and Space keep keyboard focus on the tile across the route change.
+              claimKeyboardFocus(e.currentTarget);
               router.navigate({ to: "/projects/$id", params: { id: project.id } });
             }}
             onContextMenu={(e) => {

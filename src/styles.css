@@ -3796,10 +3796,17 @@ body[data-card-glow] .cursor-glow {
 .mc-pinned-tile:hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-.mc-pinned-tile:focus-visible,
 .mc-rail-toggle:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
   outline-offset: 1px;
+}
+/* Keyboard focus walks the rail with the arrow keys, so it must read at a
+   glance and never be mistaken for the accent active-project ring: a
+   text-colored outline outside the ring plus a tonal wash. */
+.mc-pinned-tile:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--text) 82%, transparent);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
 /* Labeled rail rows: the name alone carries the identity (no monogram chip, so
@@ -3815,11 +3822,6 @@ body[data-card-glow] .cursor-glow {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-dim);
-}
-/* A full-width focus outline reads like the active ring, so labeled rows add
-   the hover wash to tell keyboard focus apart. */
-.mc-pinned-tile:focus-visible:has(.mc-rail-name) {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .mc-pinned-tile:hover .mc-rail-name,
 .mc-pinned-tile:focus-visible .mc-rail-name,

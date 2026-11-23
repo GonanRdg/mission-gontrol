@@ -88,6 +88,8 @@ export function SessionsTable({
                           <button
                             type="button"
                             className="mc-sessions-open"
+                            data-session-open
+                            data-selected={selected ? "true" : undefined}
                             onClick={() => actions.onToggle(task.id)}
                             aria-label={`Open terminal for ${task.title}`}
                             aria-pressed={selected}

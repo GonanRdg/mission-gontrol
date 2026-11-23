@@ -7,6 +7,7 @@ import { useResizablePanel } from "~/lib/use-resizable-panel";
 import { getElectron, isElectron } from "~/lib/electron";
 import { useHotkey } from "~/lib/use-hotkey";
 import { useFocusWithin } from "~/lib/use-focus-within";
+import { isKeyboardFocusClaimed } from "~/lib/focus-zones";
 import { isUserTerminalXtermFocused } from "~/lib/terminal-pane-helpers";
 import { api } from "~/lib/api";
 import { useTerminals } from "~/lib/terminal-store";
@@ -169,6 +170,8 @@ export function TerminalPanel({
     const MAX_ATTEMPTS = 12; // ~0.8s at the 70ms cadence below
     let poll = 0;
     const step = () => {
+      // Focus the user put in the rail/session list on purpose wins.
+      if (isKeyboardFocusClaimed()) return;
       const textarea = rootRef.current?.querySelector<HTMLTextAreaElement>(
         ".xterm-helper-textarea",
       );

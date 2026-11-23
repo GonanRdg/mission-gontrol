@@ -46,6 +46,7 @@ import { worktreeScopeKey } from "~/shared/worktrees";
 import { GridLayoutQuickPicker } from "./GridLayoutQuickPicker";
 import { TerminalPane } from "./TerminalPane";
 import type { Task } from "~/db/schema";
+import { isKeyboardFocusClaimed } from "~/lib/focus-zones";
 
 // Grid layout is stored per scope (project + worktree + runtime scope) so each
 // project keeps its own rows, order, and sizing — the grid mirrors the single
@@ -1206,6 +1207,8 @@ export function SessionGrid({
     const MAX_ATTEMPTS = 24; // ~2.2s at the 90ms cadence below
     let poll = 0;
     const step = () => {
+      // Focus the user put in the rail/session list on purpose wins.
+      if (isKeyboardFocusClaimed()) return;
       const active = document.activeElement;
       const activeId = (
         active instanceof HTMLElement ? active.closest("[data-grid-cell]") : null

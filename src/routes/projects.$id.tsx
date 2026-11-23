@@ -209,6 +209,7 @@ import {
 } from "~/lib/design-meta";
 import { useSyncProjectDiagrams } from "~/lib/use-diagram-events";
 import { useGitDiffViewOpen } from "~/lib/git-diff-view-store";
+import { isKeyboardFocusClaimed } from "~/lib/focus-zones";
 
 export const Route = createFileRoute("/projects/$id")({
   component: ProjectPage,
@@ -2289,6 +2290,7 @@ function ProjectPage() {
       // the bottom user terminal).
       const onXterm = active instanceof HTMLElement && !!active.closest(".xterm");
       if (isEditableTarget(active) && !onXterm) return;
+      if (isKeyboardFocusClaimed()) return;
       board.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
@@ -3449,6 +3451,13 @@ function ProjectPage() {
         )}
 
         <div
+          data-focus-zone="sessions"
+          data-project-id={id}
+          data-ready={
+            !tasksQuery.isLoading && !(sandboxProvisioning && activeRuntimeSandbox)
+              ? "true"
+              : undefined
+          }
           style={{
             display: "flex",
             flexDirection: "column",
