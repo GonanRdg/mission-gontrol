@@ -14,6 +14,25 @@ export function resizePtyToTerminal<T>(
 }
 
 /**
+ * Bring a just-spawned PTY to the terminal's current size. The spawn request
+ * carries the size read before an async spawn that can take seconds (spawn
+ * slot, env resolution, main-side setup); a refit landing in that window
+ * fires `term.onResize` before the pane listens for it, so the PTY keeps the
+ * stale size and the agent draws rows or columns the pane doesn't have.
+ * Resizes only on drift: an unchanged size needs no round trip.
+ */
+export function resyncPtyAfterSpawn<T>(
+  spawned: TerminalSizeSource,
+  term: TerminalSizeSource,
+  resize: (cols: number, rows: number) => T,
+): T | null {
+  const from = normalizePtySize({ cols: spawned.cols, rows: spawned.rows });
+  const to = normalizePtySize({ cols: term.cols, rows: term.rows });
+  if (from.cols === to.cols && from.rows === to.rows) return null;
+  return resize(to.cols, to.rows);
+}
+
+/**
  * How long an interactive resize (grid drag, window resize, wheel zoom) must
  * be quiet before the PTY is told about the new size.
  */

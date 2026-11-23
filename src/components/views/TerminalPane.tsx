@@ -123,7 +123,9 @@ import {
   createSettledFit,
   createSettledPtyResize,
   resizePtyToTerminal,
+  resyncPtyAfterSpawn,
 } from "~/lib/terminal-resize";
+import { rememberSessionPaneSize } from "~/lib/session-pane-size";
 import {
   appendBoundedSequencedData,
   dataAfterReplay,
@@ -887,7 +889,10 @@ export function TerminalPane({
       // agent SIGWINCH after the drag settles; targets the then-active pty.
       const settledPtyResize = createSettledPtyResize((cols, rows) => {
         const id = activePtyId;
-        if (id && ptyApi) ptyApi.resize(id, cols, rows);
+        if (id && ptyApi) {
+          rememberSessionPaneSize({ cols, rows });
+          ptyApi.resize(id, cols, rows);
+        }
       });
       const PENDING_ELECTRON_OUTPUT_MAX_CHARS = 64_000;
       let electronReplayPtyId: string | null = null;
@@ -1169,7 +1174,10 @@ export function TerminalPane({
 
       const resizeElectronPtyToSurface = (ptyId: string) => {
         if (!ptyApi) return Promise.resolve(false);
-        return resizePtyToTerminal(term, (cols, rows) => ptyApi.resize(ptyId, cols, rows));
+        return resizePtyToTerminal(term, (cols, rows) => {
+          rememberSessionPaneSize({ cols, rows });
+          return ptyApi.resize(ptyId, cols, rows);
+        });
       };
 
       surface.controls = {
@@ -1316,6 +1324,7 @@ export function TerminalPane({
           }
         }
         const ptySize = normalizePtySize({ cols: term.cols, rows: term.rows });
+        rememberSessionPaneSize(ptySize);
         const pendingInput = !useSandbox && shouldInjectInitialInput(task.agent, isResume)
           ? takePendingInitialInput(descriptor.taskId)
           : undefined;
@@ -1364,7 +1373,14 @@ export function TerminalPane({
           return;
         }
         if (useSandbox) armSpawnAck(ptyId); // surfaces a stuck/never-acked sandbox spawn
-        if (wireNewElectronPty(ptyId)) onPtyReady(ptyId);
+        if (!wireNewElectronPty(ptyId)) return;
+        if (ptyApi) {
+          resyncPtyAfterSpawn(ptySize, term, (cols, rows) => {
+            rememberSessionPaneSize({ cols, rows });
+            return ptyApi.resize(ptyId, cols, rows);
+          });
+        }
+        onPtyReady(ptyId);
       };
 
       const ensurePty = async () => {

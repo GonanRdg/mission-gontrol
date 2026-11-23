@@ -1,8 +1,46 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { defaultSessionPayload, prepareSessionWarmSlot, sessionCreateSignature } from "../session-warm-pool";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  defaultSessionPayload,
+  discardSessionWarmSlot,
+  prepareSessionWarmSlot,
+  sessionCreateSignature,
+} from "../session-warm-pool";
+import { rememberSessionPaneSize, resetSessionPaneSizeForTests } from "../session-pane-size";
 
-afterEach(() => {
+function memoryStorage() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+  };
+}
+
+function stubHostElectron(spawn = vi.fn().mockResolvedValue({ ptyId: "pty-warm" })) {
+  vi.stubGlobal("window", {
+    electronAPI: {
+      sandbox: { getState: vi.fn().mockResolvedValue({ status: "disabled" }) },
+      pty: { spawn, kill: vi.fn().mockResolvedValue(true) },
+      getRuntimePort: vi.fn().mockResolvedValue(null),
+      settings: { getToken: vi.fn().mockResolvedValue(null) },
+    },
+  });
+  return spawn;
+}
+
+const warmInput = {
+  project: { id: "p1", path: "/Users/dev/project", activeWorktreeId: null } as never,
+  payload: { agent: "claude-code" as const, branch: "main", skipPermissions: false, bareSession: false },
+};
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", memoryStorage());
+  resetSessionPaneSizeForTests();
+});
+
+afterEach(async () => {
+  await discardSessionWarmSlot();
   vi.unstubAllGlobals();
+  resetSessionPaneSizeForTests();
 });
 
 describe("session-warm-pool", () => {
@@ -105,5 +143,29 @@ describe("session-warm-pool", () => {
       }),
     ).resolves.toBeNull();
     expect(spawn).not.toHaveBeenCalled();
+  });
+
+  // The agent draws its first frame at the spawn size, before any pane exists.
+  it("pre-spawns at the size the last session pane gave its PTY", async () => {
+    const spawn = stubHostElectron();
+    rememberSessionPaneSize({ cols: 54, rows: 47 });
+    const slot = await prepareSessionWarmSlot(warmInput);
+    expect(slot?.ptyId).toBe("pty-warm");
+    expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ cols: 54, rows: 47 }));
+  });
+
+  it("does not pre-spawn before any session pane has sized a PTY", async () => {
+    const spawn = stubHostElectron();
+    await expect(prepareSessionWarmSlot(warmInput)).resolves.toBeNull();
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it("a pane width change since warming makes the slot unclaimable", () => {
+    rememberSessionPaneSize({ cols: 54, rows: 47 });
+    const warmed = sessionCreateSignature(warmInput.payload, "/Users/dev/project");
+    rememberSessionPaneSize({ cols: 54, rows: 30 });
+    expect(sessionCreateSignature(warmInput.payload, "/Users/dev/project")).toBe(warmed);
+    rememberSessionPaneSize({ cols: 179, rows: 30 });
+    expect(sessionCreateSignature(warmInput.payload, "/Users/dev/project")).not.toBe(warmed);
   });
 });

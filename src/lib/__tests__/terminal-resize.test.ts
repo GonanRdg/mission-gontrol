@@ -4,8 +4,24 @@ import {
   createSettledPtyResize,
   PTY_RESIZE_SETTLE_MS,
   resizePtyToTerminal,
+  resyncPtyAfterSpawn,
   SURFACE_FIT_SETTLE_MS,
 } from "../terminal-resize";
+
+// A refit during the async spawn fires term.onResize before the pane listens.
+describe("resyncPtyAfterSpawn", () => {
+  it("resizes the PTY to the terminal when it changed while spawning", () => {
+    const resize = vi.fn();
+    resyncPtyAfterSpawn({ cols: 54, rows: 49 }, { cols: 54, rows: 47 }, resize);
+    expect(resize).toHaveBeenCalledWith(54, 47);
+  });
+
+  it("leaves the PTY alone when the size held", () => {
+    const resize = vi.fn();
+    resyncPtyAfterSpawn({ cols: 54, rows: 47 }, { cols: 54, rows: 47 }, resize);
+    expect(resize).not.toHaveBeenCalled();
+  });
+});
 
 describe("resizePtyToTerminal", () => {
   it("normalizes the visible terminal dimensions before resizing the PTY", () => {

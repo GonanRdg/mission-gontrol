@@ -13,7 +13,7 @@ import { api, resolveApiToken } from "~/lib/api";
 import { isDockerSandboxRuntime } from "~/lib/sandbox-runtime";
 import { getTerminalColorScheme } from "~/lib/terminal-options";
 import { TITLE_WAITING } from "~/lib/task-sentinels";
-import { DEFAULT_PTY_COLS, DEFAULT_PTY_ROWS } from "~/shared/pty-size";
+import { lastSessionPaneSize } from "~/lib/session-pane-size";
 import { LOCAL_SCOPE_ID } from "~/shared/sandbox";
 
 export type SessionCreatePayload = {
@@ -50,6 +50,11 @@ export function sessionCreateSignature(payload: SessionCreatePayload, cwd: strin
     // would claim a stale-theme agent. On claim, takeSessionWarmSlot recomputes
     // this fresh, so a theme mismatch falls through to a cold spawn.
     getTerminalColorScheme(),
+    // The agent draws its first frame at the warm slot's width, before the
+    // pane exists. A slot warmed for other columns would replay that frame
+    // wrapped, so a pane-width change since prepare falls through to a cold
+    // spawn at the real size (rows only pad, they never wrap).
+    String(lastSessionPaneSize()?.cols ?? ""),
   ].join("\0");
 }
 
@@ -158,6 +163,14 @@ export async function prepareSessionWarmSlot(input: {
     return null;
   }
 
+  // Until a session pane has sized a PTY there is no width to warm for; the
+  // first session spawns cold at its real size and teaches the pool.
+  const size = lastSessionPaneSize();
+  if (!size) {
+    await discardSessionWarmSlotQuiet();
+    return null;
+  }
+
   const signature = sessionCreateSignature(input.payload, input.project.path);
   if (warmSlot?.signature === signature) return warmSlot;
 
@@ -186,8 +199,8 @@ export async function prepareSessionWarmSlot(input: {
         taskId: clientTaskId,
         cwd: input.project.path,
         command: commandForTask(draftTask),
-        cols: DEFAULT_PTY_COLS,
-        rows: DEFAULT_PTY_ROWS,
+        cols: size.cols,
+        rows: size.rows,
         agent: draftTask.agent,
         dangerouslySkipPermissions: draftTask.claudeSkipPermissions,
         mcEnv,
