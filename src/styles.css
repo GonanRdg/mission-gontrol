@@ -96,6 +96,12 @@
   --mc-frame-ink-dim: var(--text-dim);
   --mc-card-scrim: rgba(3, 6, 8, 0.1);
 
+  /* Share of a group's color in its rail header ink, the rest being --text.
+     Palette hues are light, so dark grounds take a lot of hue; light
+     re-binds these lower. */
+  --group-ink-hue: 68%;
+  --group-keycap-ink-hue: 78%;
+
   /* Usage-chart series that aren't already accent/text driven. */
   --chart-output: #5cb8ff;
   --chart-cache-create: #8a8aff;
@@ -256,6 +262,11 @@
      palette entry reads (raw amber/lime sit at ~2:1 on white). 55% keeps the
      hue while clearing 4.5:1 on every surface for every accent. */
   --accent-ink: color-mix(in srgb, var(--accent) 55%, black);
+  /* Group header ink: the light palette hues (green, sky, peach) sat at
+     ~3.5:1 at the dark mixes. These clear 4.5:1 for every GROUP_COLORS entry,
+     the keycap on its own tinted fill. */
+  --group-ink-hue: 50%;
+  --group-keycap-ink-hue: 45%;
   /* Status hues darken for contrast on white; the dark-theme pastels wash
      out. Tuned so each hue clears 4.5:1 as text on its own 14% pill tint,
      not just on bare white. */

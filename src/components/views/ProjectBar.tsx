@@ -897,7 +897,9 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                     fontVariantNumeric: "tabular-nums",
                     background: c ? `color-mix(in srgb, ${c} 20%, transparent)` : "var(--surface-3)",
                     border: `1px solid ${c ? `color-mix(in srgb, ${c} 50%, transparent)` : "var(--border)"}`,
-                    color: c ? `color-mix(in srgb, ${c} 78%, var(--text))` : "var(--text-dim)",
+                    color: c
+                      ? `color-mix(in srgb, ${c} var(--group-keycap-ink-hue), var(--text))`
+                      : "var(--text-dim)",
                   }}
                 >
                   {clusterIndex + 1}
@@ -910,7 +912,9 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                     fontSize: 9.5,
                     fontWeight: 650,
                     letterSpacing: "0.02em",
-                    color: c ? `color-mix(in srgb, ${c} 68%, var(--text))` : "var(--text-dim)",
+                    color: c
+                      ? `color-mix(in srgb, ${c} var(--group-ink-hue), var(--text))`
+                      : "var(--text-dim)",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
