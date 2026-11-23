@@ -2908,12 +2908,12 @@ html[data-window-idle] .mc-pet * {
 .mc-session-actions[data-layout="table"] {
   display: flex;
   justify-content: flex-end;
-  gap: 2px;
+  gap: 4px;
 }
 
 .mc-session-actions[data-layout="table"] > .mc-session-actions-primary,
 .mc-session-actions[data-layout="table"] > .mc-session-actions-secondary {
-  gap: 2px;
+  gap: 4px;
 }
 
 /* One line per session: row actions stay out of the scan path until the row
@@ -2925,7 +2925,7 @@ html[data-window-idle] .mc-pet * {
   height: 22px !important;
   min-width: 22px;
   /* Both styles' ghost/accent rules set min-height from their own 28–36px
-     --mc-btn-height, which would stretch the 28px row. */
+     --mc-btn-height, which would stretch the 32px row. */
   min-height: 22px !important;
 }
 
@@ -2981,8 +2981,10 @@ html[data-window-idle] .mc-pet * {
   white-space: nowrap;
 }
 
+/* Rows are 32px and section headers 30px so the 22px buttons (painted frame
+   included) keep 4px+ clear of the row edges and the next line. */
 .mc-sessions-section th {
-  padding: 0 10px;
+  padding: 4px 12px 4px 10px;
   background: var(--surface-1);
   border-bottom: 1px solid var(--border);
 }
@@ -3029,10 +3031,14 @@ html[data-window-idle] .mc-pet * {
 }
 
 .mc-sessions-row td {
-  height: 28px;
+  height: 32px;
   padding: 0 10px;
   vertical-align: middle;
   white-space: nowrap;
+}
+
+.mc-sessions-row td:last-child {
+  padding-right: 12px;
 }
 
 .mc-sessions-row td.mc-sessions-name {
