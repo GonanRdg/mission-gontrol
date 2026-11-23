@@ -22,6 +22,7 @@ function TaskCardImpl({
   onDelete,
   onTogglePinned,
   pinning = false,
+  tabbable = true,
 }: TaskCardProps) {
   const [hovered, setHovered] = useState(false);
 
@@ -66,8 +67,11 @@ function TaskCardImpl({
       <ShimmerBar active={isRunning} color={meta?.color} />
       <button
         type="button"
+        className="mc-session-card-open"
         data-session-open
+        data-task-id={task.id}
         data-selected={selected ? "true" : undefined}
+        tabIndex={tabbable ? 0 : -1}
         onClick={selectTask}
         aria-label={`Open terminal for ${task.title}`}
         aria-pressed={selected}
@@ -232,6 +236,7 @@ function TaskCardImpl({
           onDelete={onDelete}
           onTogglePinned={onTogglePinned}
           pinning={pinning}
+          tabbable={tabbable}
         />
       </div>
     </CardFrame>
@@ -262,6 +267,7 @@ export const TaskCard = memo(
   (prev, next) =>
     prev.selected === next.selected &&
     prev.pinning === next.pinning &&
+    prev.tabbable === next.tabbable &&
     prev.onToggle === next.onToggle &&
     prev.onArchive === next.onArchive &&
     prev.onRestore === next.onRestore &&

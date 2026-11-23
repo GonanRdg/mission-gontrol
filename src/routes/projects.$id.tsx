@@ -209,7 +209,12 @@ import {
 } from "~/lib/design-meta";
 import { useSyncProjectDiagrams } from "~/lib/use-diagram-events";
 import { useGitDiffViewOpen } from "~/lib/git-diff-view-store";
-import { isKeyboardFocusClaimed } from "~/lib/focus-zones";
+import {
+  handleSessionListKeyDown,
+  isKeyboardFocusClaimed,
+  restoreSessionListFocus,
+  rovingTabStopId,
+} from "~/lib/focus-zones";
 
 export const Route = createFileRoute("/projects/$id")({
   component: ProjectPage,
@@ -603,6 +608,14 @@ function ProjectPage() {
   const showArchived = sessionView === "archived";
   const showPinned = sessionView === "pinned";
   const [pinningTaskIds, setPinningTaskIds] = useState<Set<string>>(() => new Set());
+  // Session the keyboard last rested on in the list (its roving tab stop).
+  const [sessionFocusId, setSessionFocusId] = useState<string | null>(null);
+  const sessionListFocusedRef = useRef<Element | null>(null);
+  // Pin/archive from the keyboard re-mounts or drops the focused row; keep
+  // focus in the list instead of losing it to the body.
+  useEffect(() => {
+    if (restoreSessionListFocus(sessionListFocusedRef.current)) sessionListFocusedRef.current = null;
+  });
   const pinRequestSeqRef = useRef<Record<string, number>>({});
   // Stable callback identities for the memoized TaskCard: the real handlers are
   // defined far below (after this render's early returns), so we forward through
@@ -2910,6 +2923,11 @@ function ProjectPage() {
       ) : undefined,
     });
   }
+  const sessionTabStopId = rovingTabStopId(
+    sessionSections.flatMap((section) => section.tasks.map((task) => task.id)),
+    sessionFocusId,
+    activeId,
+  );
 
   const gridViewToggle = (
     <HotkeyTooltip
@@ -3453,6 +3471,19 @@ function ProjectPage() {
         <div
           data-focus-zone="sessions"
           data-project-id={id}
+          onKeyDown={handleSessionListKeyDown}
+          onFocus={(e) => {
+            sessionListFocusedRef.current = e.target;
+            const taskId = (e.target as HTMLElement).closest<HTMLElement>("[data-session-open]")
+              ?.dataset.taskId;
+            if (taskId) setSessionFocusId(taskId);
+          }}
+          onBlur={(e) => {
+            // A move out of the list is deliberate; only a removed row (no
+            // relatedTarget) leaves focus for restoreSessionListFocus.
+            const to = e.relatedTarget;
+            if (to && !e.currentTarget.contains(to)) sessionListFocusedRef.current = null;
+          }}
           data-ready={
             !tasksQuery.isLoading && !(sandboxProvisioning && activeRuntimeSandbox)
               ? "true"
@@ -3541,6 +3572,7 @@ function ProjectPage() {
                   key={id}
                   sections={sessionSections}
                   activeId={activeId}
+                  tabStopId={sessionTabStopId}
                   onToggle={stableSelectTerminal}
                   onArchive={showArchived ? undefined : stableArchiveSession}
                   onRestore={showArchived ? stableRestoreSession : undefined}
@@ -3555,6 +3587,7 @@ function ProjectPage() {
                   color={section.color}
                   tasks={section.tasks}
                   activeId={activeId}
+                  tabStopId={sessionTabStopId}
                   onToggle={stableSelectTerminal}
                   onArchive={showArchived ? undefined : stableArchiveSession}
                   onRestore={showArchived ? stableRestoreSession : undefined}

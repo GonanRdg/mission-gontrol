@@ -19,6 +19,9 @@ export type TaskActionsProps = {
   onTogglePinned?: (taskId: string) => Promise<void> | void;
   /** True while the pin/unpin mutation for this session is saving. */
   pinning?: boolean;
+  /** False keeps the buttons out of the tab order: the session list is one tab
+   *  stop, and only the tab-stop session's actions follow it. Default true. */
+  tabbable?: boolean;
 };
 
 export function TaskActions({
@@ -30,6 +33,7 @@ export function TaskActions({
   onDelete,
   onTogglePinned,
   pinning = false,
+  tabbable = true,
   layout = "cards",
 }: TaskActionsProps & { layout?: "cards" | "table" }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -39,6 +43,7 @@ export function TaskActions({
   const archived = task.archived;
   const isRunning = task.status === "running";
   const selectTask = () => onToggle(task.id);
+  const tabIndex = tabbable ? undefined : -1;
 
   return (
     <>
@@ -46,6 +51,7 @@ export function TaskActions({
         <div className="mc-session-actions-primary">
           {!archived && onTogglePinned && (
             <Btn
+              tabIndex={tabIndex}
               variant="ghost"
               size="sm"
               icon={task.pinned ? "pin-fill" : "pin"}
@@ -68,6 +74,7 @@ export function TaskActions({
           )}
           {archived && onRestore && (
             <Btn
+              tabIndex={tabIndex}
               variant="ghost"
               size="sm"
               icon="refresh"
@@ -87,6 +94,7 @@ export function TaskActions({
               disabled={!selected}
             >
               <Btn
+                tabIndex={tabIndex}
                 variant="ghost"
                 size="sm"
                 icon="archive"
@@ -110,6 +118,7 @@ export function TaskActions({
               disabled={!selected || !archived}
             >
               <Btn
+                tabIndex={tabIndex}
                 variant="ghost"
                 size="sm"
                 icon="trash"
@@ -128,6 +137,7 @@ export function TaskActions({
           <div className="mc-session-actions-secondary">
             {taskHasDiagram && (
               <Btn
+                tabIndex={tabIndex}
                 size="sm"
                 variant="ghost"
                 icon="chart"
@@ -144,6 +154,7 @@ export function TaskActions({
             )}
             {(task.status === "needs-input" || task.status === "interrupted") && (
               <Btn
+                tabIndex={tabIndex}
                 size="sm"
                 variant="accent"
                 icon="terminal"

@@ -4,9 +4,11 @@
  * into a zone without the caller knowing its markup.
  *
  * - Rail (`ProjectBar`): one tab stop, roving tabindex over `[data-rail-tile]`.
- * - Session list (`projects.$id`): `[data-session-open]` buttons (table rows and
- *   cards), `data-selected="true"` on the open session; the zone carries
- *   `data-project-id` and `data-ready` once the task list has loaded.
+ * - Session list (`projects.$id`): one tab stop, roving tabindex over the
+ *   `[data-session-open]` buttons (table rows and cards; only the tab-stop
+ *   session's row actions stay in the tab order), `data-selected="true"` on the
+ *   open session; the zone carries `data-project-id` and `data-ready` once the
+ *   task list has loaded.
  */
 export type FocusZone = "rail" | "sessions";
 
@@ -33,6 +35,21 @@ export function nextRovingIndex(current: number, count: number, key: RovingKey):
   else if (current < 0 || current >= count) next = key === "ArrowUp" ? count - 1 : 0;
   else next = Math.max(0, Math.min(count - 1, current + (key === "ArrowUp" ? -1 : 1)));
   return next === current ? null : next;
+}
+
+/**
+ * The one item of a roving list that sits in the tab order: the item focus
+ * last rested on, else the selected one, else the first. Ids that left the
+ * list (archived, filtered out) fall through to the next choice.
+ */
+export function rovingTabStopId(
+  ids: readonly string[],
+  lastFocusedId: string | null,
+  selectedId: string | null,
+): string | null {
+  if (lastFocusedId != null && ids.includes(lastFocusedId)) return lastFocusedId;
+  if (selectedId != null && ids.includes(selectedId)) return selectedId;
+  return ids[0] ?? null;
 }
 
 let claimed: Element | null = null;
@@ -101,6 +118,58 @@ export function focusSessionList(projectId?: string): boolean {
   const target = sessionListFocusTarget(projectId);
   if (!target) return false;
   focusAndClaim(target);
+  return true;
+}
+
+type ZoneKeyEvent = {
+  key: string;
+  target: EventTarget | null;
+  currentTarget: EventTarget | null;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  preventDefault(): void;
+};
+
+/**
+ * Key handler for the session list zone root. Acts only while a session's open
+ * button has focus: Up/Down/Home/End move focus across every section in visual
+ * order (nothing opens), Left returns to the rail. Enter and Space stay the
+ * button's native click, which opens the session and focuses its terminal.
+ */
+export function handleSessionListKeyDown(e: ZoneKeyEvent): void {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  const zone = e.currentTarget;
+  const from = e.target;
+  if (!(zone instanceof HTMLElement) || !(from instanceof HTMLElement)) return;
+  if (!from.hasAttribute("data-session-open")) return;
+  if (isRovingKey(e.key)) {
+    e.preventDefault();
+    const items = Array.from(zone.querySelectorAll<HTMLElement>("[data-session-open]"));
+    const next = nextRovingIndex(items.indexOf(from), items.length, e.key);
+    if (next != null) items[next]!.focus();
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    focusRail();
+  }
+}
+
+/**
+ * Puts focus back on the session list's tab stop when the element that held
+ * it was removed by a re-render (pinning moves the row to another section,
+ * archiving drops it) and focus fell to the body. No-op in every other case,
+ * so a deliberate move elsewhere is never undone.
+ */
+export function restoreSessionListFocus(lost: Element | null): boolean {
+  if (!lost || lost.isConnected) return false;
+  const current = document.activeElement;
+  if (current && current !== document.body) return false;
+  const target = document.querySelector<HTMLElement>(
+    `${zoneSelector("sessions")} [data-session-open][tabindex="0"]`,
+  );
+  if (!target) return false;
+  target.focus();
   return true;
 }
 

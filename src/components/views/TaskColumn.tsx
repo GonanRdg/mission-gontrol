@@ -15,6 +15,7 @@ export function TaskColumn({
   color,
   tasks,
   activeId,
+  tabStopId,
   onToggle,
   onArchive,
   onRestore,
@@ -27,6 +28,7 @@ export function TaskColumn({
   color: string;
   tasks: Task[];
   activeId: string | null;
+  tabStopId: string | null;
   onToggle: (id: string) => void;
   onArchive?: (id: string) => void;
   onRestore?: (id: string) => void;
@@ -102,6 +104,7 @@ export function TaskColumn({
             key={t.id}
             task={t}
             selected={activeId === t.id}
+            tabbable={tabStopId === t.id}
             onToggle={onToggle}
             onArchive={onArchive}
             onRestore={onRestore}

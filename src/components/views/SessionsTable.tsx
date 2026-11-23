@@ -20,13 +20,16 @@ const WINDOW_SIZE = 200;
 export function SessionsTable({
   sections,
   activeId,
+  tabStopId,
   pinningTaskIds,
   ...actions
 }: {
   sections: SessionSection[];
   activeId: string | null;
+  /** The one session whose row is in the tab order (roving tabindex). */
+  tabStopId: string | null;
   pinningTaskIds?: ReadonlySet<string>;
-} & Omit<TaskActionsProps, "task" | "selected" | "pinning">) {
+} & Omit<TaskActionsProps, "task" | "selected" | "pinning" | "tabbable">) {
   const [showAll, setShowAll] = useState(false);
   const tasks = sections.flatMap((section) => section.tasks);
   const visibleIds = new Set(tasks.slice(0, WINDOW_SIZE).map((task) => task.id));
@@ -72,6 +75,7 @@ export function SessionsTable({
                   {visibleTasks.map((task) => {
                     const status = STATUS_META[task.status];
                     const selected = task.id === activeId;
+                    const tabStop = task.id === tabStopId;
                     return (
                       <tr
                         key={task.id}
@@ -89,7 +93,9 @@ export function SessionsTable({
                             type="button"
                             className="mc-sessions-open"
                             data-session-open
+                            data-task-id={task.id}
                             data-selected={selected ? "true" : undefined}
+                            tabIndex={tabStop ? 0 : -1}
                             onClick={() => actions.onToggle(task.id)}
                             aria-label={`Open terminal for ${task.title}`}
                             aria-pressed={selected}
@@ -120,6 +126,7 @@ export function SessionsTable({
                             task={task}
                             selected={selected}
                             pinning={pinningTaskIds?.has(task.id) ?? false}
+                            tabbable={tabStop}
                             layout="table"
                           />
                         </td>
