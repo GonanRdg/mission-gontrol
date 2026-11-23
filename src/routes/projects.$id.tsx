@@ -146,7 +146,7 @@ import {
 } from "~/queries";
 import { useWorktreesEnabled } from "~/lib/use-worktrees-enabled";
 import { useActiveGroup } from "~/lib/active-group";
-import { useGitStatus, useUpstreamFetchPoll } from "~/queries/git";
+import { gitStatusFailed, useGitStatus, useUpstreamFetchPoll } from "~/queries/git";
 import { GitDiffModal } from "~/components/views/GitDiffView/GitDiffModal";
 import { RecallModal } from "~/components/views/RecallModal";
 import { BranchTypeahead } from "~/components/views/BranchTypeahead";
@@ -558,17 +558,18 @@ function ProjectPage() {
   useApiToken();
   const { open: showDiffView, toggle: toggleDiffView, close: closeDiffView, setOpen: setDiffViewOpen } =
     useGitDiffViewOpen(id);
-  const {
-    data: gitStatusData,
-    error: gitStatusError,
-    isError: gitStatusIsError,
-    refetch: refetchGitStatus,
-  } = useGitStatus(id, selectedWorktreeId, {
+  const gitStatusQuery = useGitStatus(id, selectedWorktreeId, {
     enabled: projectPathUsable,
     // The toolbar chip only needs a lazy cadence; file-level surfaces (the
     // open diff view) poll fast via their own observer on the same key.
     fastPoll: showDiffView,
   });
+  const {
+    data: gitStatusData,
+    error: gitStatusError,
+    isError: gitStatusIsError,
+    refetch: refetchGitStatus,
+  } = gitStatusQuery;
   const gitStatus = gitStatusIsError ? undefined : gitStatusData;
   // Keep remote-tracking refs fresh (focus-gated background fetch) so
   // gitStatus.behindCount — and the branch Sync button — stay accurate. Local
@@ -576,7 +577,7 @@ function ProjectPage() {
   useUpstreamFetchPoll(id, selectedWorktreeId, {
     enabled: projectPathUsable && activeRuntimeScopeId === LOCAL_SCOPE_ID,
   });
-  const gitUnavailable = projectPathReady && gitStatusIsError;
+  const gitUnavailable = projectPathReady && gitStatusFailed(gitStatusQuery);
   const gitUnavailableMessage = gitUnavailable ? gitUnavailableTitle(gitStatusError) : null;
   // onToggleDiffView is defined lower down (after `terminals`) because opening
   // the diff must also drop out of the grid view — see the comment there.
@@ -2851,7 +2852,8 @@ function ProjectPage() {
           branchSwitchDisabled={projectPathBlocked}
           changedCount={gitStatus?.changedCount}
           onToggleDiffView={onToggleDiffView}
-          shipDisabled={projectPathBlocked}
+          shipDisabled={projectPathBlocked || gitUnavailable}
+          shipDisabledTitle={gitUnavailableMessage ?? undefined}
           remoteActions={gitRemoteActions}
           behindCount={gitStatus?.behindCount ?? null}
           onCreateWorktree={() => void createProjectWorktree()}
@@ -3128,13 +3130,15 @@ function ProjectPage() {
                       setOverflowOpen(false);
                       onToggleDiffView();
                     }}
-                    disabled={projectPathBlocked}
+                    disabled={projectPathBlocked || gitUnavailable}
                     title={
-                      gitStatus && gitStatus.changedCount > 0
-                        ? `${gitStatus.changedCount} changed file${gitStatus.changedCount === 1 ? "" : "s"}`
-                        : gitStatus
-                          ? "Review Changes"
-                          : "Checking changes…"
+                      gitUnavailableMessage
+                        ? gitUnavailableMessage
+                        : gitStatus && gitStatus.changedCount > 0
+                          ? `${gitStatus.changedCount} changed file${gitStatus.changedCount === 1 ? "" : "s"}`
+                          : gitStatus
+                            ? "Review Changes"
+                            : "Checking changes…"
                     }
                   >
                     Review Changes
@@ -3384,7 +3388,8 @@ function ProjectPage() {
                 <ProjectGitStatusButton
                   changedCount={gitStatus?.changedCount}
                   onClick={onToggleDiffView}
-                  disabled={projectPathBlocked}
+                  disabled={projectPathBlocked || gitUnavailable}
+                  disabledTitle={gitUnavailableMessage ?? undefined}
                 />
                 {gitRemoteActions}
               </div>
@@ -4372,6 +4377,7 @@ function WorktreeToggleGroup({
   changedCount,
   onToggleDiffView,
   shipDisabled = false,
+  shipDisabledTitle,
   remoteActions,
   behindCount = null,
   onCreateWorktree,
@@ -4393,6 +4399,7 @@ function WorktreeToggleGroup({
   changedCount?: number;
   onToggleDiffView: () => void;
   shipDisabled?: boolean;
+  shipDisabledTitle?: string;
   /** Fetch/Pull/Push group; built by the route so both header surfaces share one instance. */
   remoteActions?: ReactNode;
   /** Commits the current branch is behind its upstream; > 0 reveals Sync. */
@@ -4431,6 +4438,7 @@ function WorktreeToggleGroup({
         changedCount={changedCount}
         onClick={onToggleDiffView}
         disabled={shipDisabled}
+        disabledTitle={shipDisabledTitle}
       />
       {remoteActions}
     </>
@@ -4522,10 +4530,12 @@ function ProjectGitStatusButton({
   changedCount,
   onClick,
   disabled = false,
+  disabledTitle,
 }: {
   changedCount: number | undefined;
   onClick: () => void;
   disabled?: boolean;
+  disabledTitle?: string;
 }) {
   const changedLabel =
     disabled
@@ -4535,7 +4545,7 @@ function ProjectGitStatusButton({
       : `${changedCount} ${changedCount === 1 ? "Change" : "Changes"}`;
   const title =
     disabled
-      ? "Review Changes unavailable until the project folder is valid"
+      ? disabledTitle ?? "Review Changes unavailable until the project folder is valid"
       : changedCount === undefined
       ? "Open Review Changes"
       : `Toggle Review Changes · ${changedCount} changed file${changedCount === 1 ? "" : "s"}`;

@@ -5,8 +5,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api } from "~/lib/api";
+import { api, ApiError } from "~/lib/api";
 import { isPowerSaveActive } from "~/lib/power-save";
+import { HTTP_BAD_REQUEST } from "~/shared/http-status";
 import { fetchGitStatus, fetchGitDiff } from "~/lib/project-git";
 import type { GitStatus } from "~/shared/git-status";
 import { MAIN_WORKTREE_ID } from "~/shared/worktrees";
@@ -95,6 +96,10 @@ export const gitStatusQueryOptions = (
     queryFn: () => fetchGitStatus(projectId, worktreeId, opts.sandboxRepoPath),
     enabled: opts.enabled ?? true,
     placeholderData: keepPreviousData,
+    // A 400 is the server's GitError (not a repo, git missing, permission):
+    // retrying only holds the header in "Checking…" for the backoff.
+    retry: (failureCount, error) =>
+      !(error instanceof ApiError && error.status === HTTP_BAD_REQUEST) && failureCount < 3,
     // With several observers on the same key, TanStack polls at the smallest
     // interval — so an open diff/changes surface wins over the idle route.
     // Evaluated per tick (function form) so battery saver applies live; a
@@ -107,6 +112,20 @@ export const gitStatusQueryOptions = (
           : GIT_STATUS_REFETCH_INTERVAL_MS,
     refetchIntervalInBackground: false,
   });
+
+/**
+ * Whether the latest settled git status read failed (not a repo, git missing,
+ * permission). `isError` alone is not enough: a refetch of a query that never
+ * had data drops it back to `pending` with the error cleared, so every poll of
+ * a non-repo folder would flip the header back to its loading state.
+ */
+export function gitStatusFailed(result: {
+  isError: boolean;
+  errorUpdatedAt: number;
+  dataUpdatedAt: number;
+}): boolean {
+  return result.isError || result.errorUpdatedAt > result.dataUpdatedAt;
+}
 
 export const gitBranchesQueryOptions = (
   projectId: string,
