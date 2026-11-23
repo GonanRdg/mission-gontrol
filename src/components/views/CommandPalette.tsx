@@ -24,8 +24,9 @@ import { scopeKeyForProject } from "~/lib/scoped-project";
 import { LOCAL_SCOPE_ID } from "~/shared/sandbox";
 import { readJson, writeJson } from "~/lib/local-storage-json";
 import { doubleShiftEnabled } from "~/lib/command-palette-preferences";
+import { createDoubleTapDetector } from "~/lib/double-tap";
 import {
-  createDoubleShiftDetector, OPEN_COMMAND_PALETTE,
+  OPEN_COMMAND_PALETTE,
   rankPaletteItems, setCommandPaletteOpen, useRegisteredPaletteCommands,
   waitForPaletteCommand, type PaletteCommand,
 } from "~/lib/command-palette";
@@ -81,7 +82,7 @@ export function CommandPalette() {
   };
 
   useEffect(() => {
-    const detector = createDoubleShiftDetector();
+    const detector = createDoubleTapDetector("Shift");
     const open = () => {
       if (executing.current || latest.current.target || isSettingsOverlayOpen() || document.querySelector('[data-modal-open], [role="dialog"][aria-modal="true"]')) return;
       const state = latest.current;
@@ -105,7 +106,7 @@ export function CommandPalette() {
         ? `${focused.project.name} · ${focused.project.activeWorktreeId ?? "main worktree"}` : undefined });
     };
     const keydown = (event: KeyboardEvent) => {
-      detector.keydown(event, performance.now());
+      detector.keydown(event, event.timeStamp);
       if (event.isComposing || event.repeat) return;
       const state = latest.current;
       if (state.target) {
@@ -121,7 +122,7 @@ export function CommandPalette() {
       event.preventDefault(); event.stopImmediatePropagation(); open();
     };
     const keyup = (event: KeyboardEvent) => {
-      if (detector.keyup(event, performance.now()) && doubleShiftEnabled()) open();
+      if (detector.keyup(event, event.timeStamp) && doubleShiftEnabled()) open();
     };
     window.addEventListener(OPEN_COMMAND_PALETTE, open);
     window.addEventListener("keydown", keydown, true);
@@ -156,7 +157,7 @@ export function CommandPalette() {
   };
   const common: PaletteCommand[] = [
     { id: "settings", label: "Settings", keywords: "preferences configuration", run: () => settings() },
-    { id: "keybindings", label: "Keyboard shortcuts", keywords: "settings bindings double shift", run: () => settings("keybindings") },
+    { id: "keybindings", label: "Keyboard shortcuts", keywords: "settings bindings double shift control arrow mode", run: () => settings("keybindings") },
     { id: "project.add", label: "Add project", shortcut: "project.add", run: addProject.open },
     { id: "prompt.search", label: "Search conversations", detail: "Search prompts and session titles, including archived sessions",
       keywords: "prompt history archived conversations", shortcut: "prompt.search", run: prompts.open },

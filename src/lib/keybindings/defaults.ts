@@ -12,6 +12,9 @@ export const DEFAULT_BINDINGS: BindingMap = {
   "project.picker": makeBinding({ mod: true, key: "u" }),
   "project.pinnedSlot": makeBinding({ mod: true, key: "1" }),
   "nav.toggle": makeBinding({ mod: true, key: "m" }),
+  // Plain Escape belongs to the agent running in the terminal (Claude Code
+  // stops its prompt with it); the mod variant is swallowed before xterm.
+  "nav.arrowMode": makeBinding({ mod: true, key: "Escape" }),
   "search.focus": makeBinding({ mod: true, key: "/" }),
   "terminal.toggle": makeBinding({ mod: true, key: "`" }),
   "terminal.close": makeBinding({ mod: true, key: "l" }),

@@ -86,27 +86,3 @@ export function rankPaletteItems<T extends { id: string; label: string; detail?:
     return { item, index, score };
   }).filter((entry) => entry !== null).sort((a, b) => b.score - a.score || a.index - b.index).map((entry) => entry.item);
 }
-
-export function createDoubleShiftDetector() {
-  let downAt: number | null = null;
-  let lastTap: number | null = null;
-  const reset = () => { downAt = null; lastTap = null; };
-  return {
-    reset,
-    keydown(event: Pick<KeyboardEvent, "key" | "repeat" | "altKey" | "ctrlKey" | "metaKey" | "isComposing">, now: number) {
-      if (event.key !== "Shift" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) reset();
-      else if (downAt === null) downAt = now;
-      else reset();
-    },
-    keyup(event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey">, now: number) {
-      if (event.key !== "Shift" || event.altKey || event.ctrlKey || event.metaKey || downAt === null || now - downAt > 250) {
-        reset();
-        return false;
-      }
-      downAt = null;
-      if (lastTap !== null && now - lastTap < 400) { reset(); return true; }
-      lastTap = now;
-      return false;
-    },
-  };
-}

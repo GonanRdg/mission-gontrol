@@ -121,6 +121,35 @@ export function focusSessionList(projectId?: string): boolean {
   return true;
 }
 
+export type ArrowModeMove = "sessions" | "rail" | "terminal";
+
+/**
+ * Arrow mode, the way out of a terminal or text field (double-tap Control or
+ * `nav.arrowMode`). Plain Escape cannot be it: the agent in the terminal owns
+ * that key.
+ * - Focus inside the session list: back into the open session's terminal (the
+ *   same click Enter performs on its row); nothing when no session is open.
+ * - Anywhere else: the session list's focus target when the list is on screen,
+ *   else the rail.
+ * Returns where focus went, or null when it stayed put.
+ */
+export function toggleArrowMode(): ArrowModeMove | null {
+  const zone = document.querySelector<HTMLElement>(zoneSelector("sessions"));
+  if (zone?.contains(document.activeElement)) {
+    const open = zone.querySelector<HTMLElement>('[data-session-open][data-selected="true"]');
+    if (!open) return null;
+    open.click();
+    return "terminal";
+  }
+  // An expanded session panel keeps the list mounted but hidden.
+  const target = sessionListFocusTarget();
+  if (target && target.getClientRects().length > 0) {
+    focusAndClaim(target);
+    return "sessions";
+  }
+  return focusRail() ? "rail" : null;
+}
+
 type ZoneKeyEvent = {
   key: string;
   target: EventTarget | null;

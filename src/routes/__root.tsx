@@ -17,6 +17,7 @@ import { TopBar, type Crumb } from "~/components/ui/TopBar";
 import { Btn } from "~/components/ui/Btn";
 import { ConfirmDialog } from "~/components/ui/ConfirmDialog";
 import { useHotkey } from "~/lib/use-hotkey";
+import { useArrowModeShortcuts } from "~/lib/arrow-mode";
 import { isCommandPaletteOpen, usePaletteCommands } from "~/lib/command-palette";
 import { CommandPalette, CommandPaletteButton } from "~/components/views/CommandPalette";
 import { SessionSwitcherProvider } from "~/lib/session-switcher-store";
@@ -744,6 +745,7 @@ function Shell() {
     { capture: true },
   );
   useHotkey("nav.toggle", goHome);
+  useArrowModeShortcuts();
   usePaletteCommands([
     { id: "nav.home", label: "Go home", run: async () => { if (focusActive) await exitFocusSession(router); goHome(); } },
     { id: "terminal.toggle", label: "Show / hide terminal panel", shortcut: "terminal.toggle", run: togglePanel },

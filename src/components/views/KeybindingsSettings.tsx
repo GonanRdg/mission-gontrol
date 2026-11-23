@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Btn } from "~/components/ui/Btn";
 import { doubleShiftEnabled, doubleShiftPreference } from "~/lib/command-palette-preferences";
+import { doubleControlEnabled, doubleControlPreference } from "~/lib/arrow-mode";
 import { KbdCombo } from "~/components/ui/Kbd";
 import { StaticHotkeyTooltip } from "~/components/ui/Tooltip";
 import { useKeybindings } from "~/lib/keybindings/store";
@@ -12,6 +13,7 @@ import { ACTION_META, HOTKEY_ACTIONS, type Binding, type HotkeyAction } from "~/
 
 export function KeybindingsSettings() {
   const [doubleShift, setDoubleShift] = useState(doubleShiftEnabled);
+  const [doubleControl, setDoubleControl] = useState(doubleControlEnabled);
   const { bindings, setBinding, resetBinding, resetAll } = useKeybindings();
   const [recordingFor, setRecordingFor] = useState<HotkeyAction | null>(null);
   const [pendingBinding, setPendingBinding] = useState<Binding | null>(null);
@@ -82,12 +84,19 @@ export function KeybindingsSettings() {
 
   return (
     <div>
-      <label style={{ display: "flex", gap: 10, marginBottom: 20, alignItems: "center" }}>
+      <label style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "center" }}>
         <input type="checkbox" checked={doubleShift} onChange={(event) => {
           setDoubleShift(event.target.checked);
           doubleShiftPreference.write(event.target.checked);
         }} />
         Open command palette by pressing Shift twice
+      </label>
+      <label style={{ display: "flex", gap: 10, marginBottom: 20, alignItems: "center" }}>
+        <input type="checkbox" checked={doubleControl} onChange={(event) => {
+          setDoubleControl(event.target.checked);
+          doubleControlPreference.write(event.target.checked);
+        }} />
+        Enter arrow mode by pressing Control twice
       </label>
       {conflicts.size > 0 && (
         <ConflictBanner count={conflicts.size} />

@@ -6,6 +6,7 @@ export const HOTKEY_ACTIONS = [
   "project.picker",
   "project.pinnedSlot",
   "nav.toggle",
+  "nav.arrowMode",
   "search.focus",
   "terminal.toggle",
   "terminal.close",
@@ -66,6 +67,11 @@ export const ACTION_META: Record<HotkeyAction, { label: string; description: str
     description: "Jump to pinned project slots 1–4 from the project bar (uses the same modifiers with keys 1–4).",
   },
   "nav.toggle": { label: "Toggle nav menu", description: "Show or hide the navigation menu." },
+  "nav.arrowMode": {
+    label: "Arrow mode",
+    description:
+      "Leave the terminal or a text field for the session list (or the project rail when there is none) so arrow keys move around the app; press again in the session list to return to the open session's terminal. Pressing Control twice does the same.",
+  },
   "search.focus": { label: "Focus search", description: "Focus the project search field on the home page." },
   "terminal.toggle": { label: "Toggle terminal panel", description: "Show or hide the bottom terminal panel." },
   "terminal.close": { label: "Toggle session panel", description: "Hide the active session panel, or show the last hidden session for the current project." },
