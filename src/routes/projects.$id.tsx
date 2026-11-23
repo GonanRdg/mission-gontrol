@@ -4458,13 +4458,17 @@ function WorktreeToggleGroup({
           icon="git-branch"
           disabled
           title={mainBranchUnavailableTitle ?? "Git unavailable"}
+          aria-label="No Git repo"
           style={{
             fontFamily: "var(--mono)",
             maxWidth: "min(24ch, 22vw)",
             color: "var(--text-dim)",
           }}
         >
+          {/* Same slot as the branch trigger, so it collapses to icon-only with
+           * `.mc-branch-label` in narrow windows. */}
           <span
+            className="mc-branch-label"
             style={{
               minWidth: 0,
               overflow: "hidden",

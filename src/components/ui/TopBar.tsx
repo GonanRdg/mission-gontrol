@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 
-export type Crumb = { label: string; onClick?: () => void; node?: ReactNode };
+/**
+ * One breadcrumb. `shrink` marks the crumb that gives up width when the bar is
+ * too narrow (its node must truncate itself, e.g. a Btn with an ellipsis span);
+ * every other crumb and the centre actions keep their full width.
+ */
+export type Crumb = { label: string; onClick?: () => void; node?: ReactNode; shrink?: boolean };
 
 export function TopBar({
   crumbs,
@@ -29,6 +34,7 @@ export function TopBar({
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
+        gap: 16,
         height: 48 + contentTopInset,
         // Vertical padding stays symmetric so `align-items: center` truly
         // centers the wordmark + dropdown in the bar. The extra height from
@@ -137,15 +143,24 @@ export function TopBar({
           <>
             <Icon name="chevron-right" size={11} style={{ color: "var(--text-faint)" }} />
             {crumbs.map((c, i) => (
-              <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+              <span
+                key={i}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 10,
+                  ...(c.shrink ? { minWidth: 0, flexShrink: 1 } : { flexShrink: 0 }),
+                }}
+              >
                 {i > 0 && (
-                  <Icon name="chevron-right" size={11} style={{ color: "var(--text-faint)" }} />
+                  <Icon name="chevron-right" size={11} style={{ color: "var(--text-faint)", flexShrink: 0 }} />
                 )}
                 {c.node ? (
                   <span
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
+                      minWidth: 0,
                       pointerEvents: "auto",
                       ["WebkitAppRegion" as any]: "no-drag",
                     }}
@@ -172,12 +187,15 @@ export function TopBar({
           </>
         )}
         {centerActions && (
+          // Never shrinks: its buttons are `flex: 0 0 auto`, so a squeezed
+          // span would let them spill under the right-hand cluster. The
+          // `shrink` crumb absorbs the shortfall instead.
           <span
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
-              minWidth: 0,
+              flexShrink: 0,
               pointerEvents: "auto",
               ["WebkitAppRegion" as any]: "no-drag",
             }}

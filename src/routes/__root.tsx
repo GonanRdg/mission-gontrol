@@ -568,11 +568,15 @@ function Shell() {
     : projectId
     ? [
         ...groupCrumb,
-        { label: "Project", node: <ProjectPicker projectId={projectId} disabled={activeResuming} /> },
+        {
+          label: "Project",
+          node: <ProjectPicker projectId={projectId} disabled={activeResuming} />,
+          shrink: true,
+        },
       ]
       : activePanel === "usage"
         ? [{ label: "Usage" }]
-      : [...groupCrumb, { label: "Project", node: <ProjectPicker disabled={activeResuming} /> }];
+      : [...groupCrumb, { label: "Project", node: <ProjectPicker disabled={activeResuming} />, shrink: true }];
 
   const closePanel = () => setActivePanel(null);
 

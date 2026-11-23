@@ -248,7 +248,8 @@ export function ProjectPicker({ projectId, disabled = false }: { projectId?: str
   };
 
   return (
-    <div ref={wrapRef} style={{ position: "relative", display: "inline-flex", minWidth: 0 }}>
+    // Shrinks with the top bar down to icon + chevron; the label ellipsizes.
+    <div ref={wrapRef} style={{ position: "relative", display: "inline-flex", minWidth: 64 }}>
       <HotkeyTooltip action="project.picker" label="Switch project">
         <Btn
           variant="gray-frame"
