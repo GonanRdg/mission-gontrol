@@ -834,7 +834,8 @@ export function TerminalPane({
       fitRef.current = fit;
       term.loadAddon(fit);
       term.open(el);
-      const gpu = createTerminalGpuLease(term);
+      // Renderer swaps change the measured cell width; refit so cols match.
+      const gpu = createTerminalGpuLease(term, () => fitTerminalSurface(term, fit));
 
       const surface: SessionTerminalSurface = {
         id: surfaceId,

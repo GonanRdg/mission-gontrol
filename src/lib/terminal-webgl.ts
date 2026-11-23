@@ -98,7 +98,18 @@ export function resetTerminalWebglForTests(): void {
   retained.clear();
 }
 
-export function createTerminalGpuLease(term: Terminal): TerminalGpuLease {
+/**
+ * `onRendererChange` runs whenever an ON-SCREEN terminal switches renderer
+ * (WebGL attached, or dropped back to the DOM renderer). The two renderers
+ * measure different cell widths — WebGL snaps the glyph advance to whole
+ * device pixels (7.2px → 7px), the DOM renderer keeps it (7.2px) — so the
+ * same container fits a different column count under each. The pane must
+ * refit then, or xterm keeps columns measured for the other renderer.
+ */
+export function createTerminalGpuLease(
+  term: Terminal,
+  onRendererChange?: () => void,
+): TerminalGpuLease {
   let addon: XWebglAddon | null = null;
   let wanted = false;
   let disposed = false;
@@ -133,6 +144,12 @@ export function createTerminalGpuLease(term: Terminal): TerminalGpuLease {
     drop();
   };
 
+  const dropOnScreen = () => {
+    const hadAddon = addon !== null;
+    forceDrop();
+    if (hadAddon && wanted && !disposed) onRendererChange?.();
+  };
+
   const attachNow = async (gen: number) => {
     if (!detectWebglSupport()) return;
     const Ctor = await loadAddonCtor();
@@ -149,9 +166,10 @@ export function createTerminalGpuLease(term: Terminal): TerminalGpuLease {
       term.loadAddon(next);
       addon = next;
       activeCount += 1;
+      onRendererChange?.();
       // GPU reset or context eviction: fall back to the DOM renderer for this
       // terminal and free the slot for the next attach.
-      next.onContextLoss(() => forceDrop());
+      next.onContextLoss(dropOnScreen);
     } catch {
       // Init failed (blocklisted GPU, driver quirk) — assume it will keep
       // failing and stop trying for every other terminal too.

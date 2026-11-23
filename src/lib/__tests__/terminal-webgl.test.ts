@@ -163,4 +163,30 @@ describe("createTerminalGpuLease", () => {
     await flush();
     expect(liveAddons()).toHaveLength(0);
   });
+
+  // The renderers measure different cell widths, so an on-screen swap must
+  // trigger a refit; a parked surface must not refit to the offscreen holder.
+  it("reports renderer swaps only while the terminal is on screen", async () => {
+    vi.useFakeTimers();
+    try {
+      const onRendererChange = vi.fn();
+      const lease = createTerminalGpuLease(fakeTerm(), onRendererChange);
+      lease.attach();
+      await flush();
+      expect(onRendererChange).toHaveBeenCalledTimes(1);
+
+      addonInstances[0]!.contextLossCb?.();
+      expect(onRendererChange).toHaveBeenCalledTimes(2);
+
+      lease.attach();
+      await flush();
+      expect(onRendererChange).toHaveBeenCalledTimes(3);
+      lease.detach();
+      vi.advanceTimersByTime(30_000);
+      expect(liveAddons()).toHaveLength(0);
+      expect(onRendererChange).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
