@@ -59,7 +59,7 @@ export function GroupFilterChips({
         alignItems: "center",
         gap: 8,
         flexWrap: "wrap",
-        marginBottom: 24,
+        marginBottom: 16,
       }}
     >
       {entries.map((entry) => {

@@ -2996,14 +2996,14 @@ function ProjectPage() {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
-                padding: "6px 8px 6px 6px",
+                padding: "4px 8px 4px 4px",
                 color: "var(--text)",
                 cursor: "pointer",
                 borderRadius: 10,
                 flexShrink: 0,
               }}
             >
-              <ProjectIcon project={project} size={32} />
+              <ProjectIcon project={project} size={28} />
               <span
                 style={{
                   fontFamily: "var(--mono)",
@@ -3447,7 +3447,7 @@ function ProjectPage() {
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: sessionListLayout === "table" ? 8 : 48,
+            gap: sessionListLayout === "table" ? 8 : 24,
             paddingInline: 12,
             boxSizing: "border-box",
           }}

@@ -280,7 +280,7 @@ export function SettingsPanel({
           style={{
             flex: 1,
             minWidth: 0,
-            padding: "24px 32px 80px",
+            padding: "20px 24px 48px",
             overflow: "auto",
           }}
         >

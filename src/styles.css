@@ -4888,7 +4888,7 @@ body[data-card-glow] .cursor-glow {
   background: var(--surface-3);
 }
 
-/* Project header: collapse the tall default band (22px 24px 18px) to a tight
+/* Project header: collapse the default band (12px 16px 10px) to a tight
    toolbar strip so the project name + actions sit close to the grid. 6px (not
    flush) so the buttons' hairlines and focus halo aren't clipped against the
    strip edges. Overrides the component's inline padding, so it needs

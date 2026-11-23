@@ -398,7 +398,7 @@ function MissionControlPage() {
               count={filteredProjects.length}
               icon="grid"
               divider={false}
-              marginBottom={48}
+              marginBottom={28}
               labelSize={13}
             >
               <ProjectsTable
@@ -416,7 +416,7 @@ function MissionControlPage() {
               count={scopedOrdered.length}
               dot={activeGroupColor}
               divider={false}
-              marginBottom={48}
+              marginBottom={28}
               labelSize={13}
             >
               <div style={{ display: "grid", gridTemplateColumns: gridCols, gap: 14 }}>
@@ -431,7 +431,7 @@ function MissionControlPage() {
               count={pinned.length}
               icon="pin-fill"
               divider={false}
-              marginBottom={48}
+              marginBottom={28}
               labelSize={13}
               collapsible
               collapsed={isCollapsed(COLLAPSED_SECTION_PINNED)}
@@ -450,7 +450,7 @@ function MissionControlPage() {
               count={gp.length}
               dot={group.color}
               divider={false}
-              marginBottom={48}
+              marginBottom={28}
               labelSize={13}
               collapsible
               collapsed={isCollapsed(group.id)}
@@ -467,7 +467,7 @@ function MissionControlPage() {
               label="Ungrouped"
               count={ungrouped.length}
               divider={false}
-              marginBottom={48}
+              marginBottom={28}
               labelSize={13}
               collapsible
               collapsed={isCollapsed(COLLAPSED_SECTION_UNGROUPED)}
