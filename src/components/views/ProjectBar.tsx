@@ -28,6 +28,7 @@ import {
   usesDirectRailProjectShortcuts,
 } from "~/lib/rail-projects";
 import { createBooleanPreferenceCache } from "~/lib/boolean-preference-cache";
+import { useResizablePanel } from "~/lib/use-resizable-panel";
 import { shouldFlashPinnedProjectLogo } from "./project-bar-activity";
 import { getPinnedProjectStatusDots } from "./project-bar-status-dots";
 
@@ -40,10 +41,14 @@ const ICON_SIZE = 40;
 const GAP = 8;
 const DIVIDER_HEIGHT = 2;
 const GROUP_LABEL_HEIGHT = 20;
-// Labeled rail: one row per project (monogram chip + full name).
-const LABELED_BAR_WIDTH = 184;
+// Labeled rail: one row per project (full name, no monogram chip). The width is
+// user-resizable and stored as the flat-theme width; the painted frame adds its
+// ring on top. The default fits typical service names next to a full meta strip.
+const LABELED_BAR_WIDTH = 212;
+const LABELED_BAR_MIN_WIDTH = 140;
+const LABELED_BAR_MAX_WIDTH = 420;
+const LABELED_RESIZE_STEP = 16;
 const LABELED_ITEM_HEIGHT = 30;
-const LABELED_ICON_SIZE = 20;
 const LABELED_GAP = 2;
 
 export const railLabelsPreference = createBooleanPreferenceCache("mc:projectRailLabels");
@@ -93,6 +98,18 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   useEffect(() => {
     if (railLabelsPreference.has()) setLabeled(railLabelsPreference.read());
   }, []);
+  const {
+    size: labeledWidth,
+    onMouseDown: onRailResizeMouseDown,
+    resizeTo: resizeRail,
+  } = useResizablePanel({
+    storageKey: "mc:projectRailWidth",
+    axis: "x",
+    defaultSize: LABELED_BAR_WIDTH,
+    minSize: LABELED_BAR_MIN_WIDTH,
+    maxSize: () => LABELED_BAR_MAX_WIDTH,
+    resizeEdge: "end",
+  });
   const toggleLabeled = useCallback(() => {
     setLabeled((current) => {
       railLabelsPreference.write(!current);
@@ -726,12 +743,11 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   // Painted CardFrame draws a 16px border-image ring inside the width; the
   // labeled rail adds it on top so painted rows get the same name room as flat.
   const BAR_WIDTH = labeled
-    ? LABELED_BAR_WIDTH + (minimal ? 0 : 32)
+    ? labeledWidth + (minimal ? 0 : 32)
     : minimal
       ? 72
       : 96;
   const itemHeight = labeled ? LABELED_ITEM_HEIGHT : ITEM_HEIGHT;
-  const iconSize = labeled ? LABELED_ICON_SIZE : ICON_SIZE;
   const gap = labeled ? LABELED_GAP : GAP;
   const IDLE_ITEM_WIDTH = itemHeight;
   const ITEM_RADIUS = labeled ? 6 : minimal ? 9 : 10;
@@ -1217,20 +1233,6 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
             {labeled ? (
               <>
                 <span
-                  aria-hidden
-                  className={`pinned-project-logo-surface${logoShouldFlash ? " pinned-project-logo-surface--running" : ""}`}
-                  style={{
-                    width: iconSize,
-                    height: iconSize,
-                    borderRadius: iconSize * 0.22,
-                    flexShrink: 0,
-                    display: "inline-flex",
-                    pointerEvents: "none",
-                  }}
-                >
-                  <ProjectIcon project={project} size={iconSize} />
-                </span>
-                <span
                   className="mc-rail-name"
                   data-active={isActive ? "true" : undefined}
                 >
@@ -1243,13 +1245,17 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                         <Icon name="play" size={8} />
                       </span>
                     )}
-                    {statusDots.map((status, dot) => (
-                      <span
-                        key={`${status}-${dot}`}
-                        className="mc-rail-dot"
-                        data-status={status}
-                      />
-                    ))}
+                    {statusDots.length > 0 && (
+                      <span className="mc-rail-dots">
+                        {statusDots.map((status, dot) => (
+                          <span
+                            key={`${status}-${dot}`}
+                            className="mc-rail-dot"
+                            data-status={status}
+                          />
+                        ))}
+                      </span>
+                    )}
                     {needsInputCount > 0 && (
                       <CircleAlert
                         className="mc-needs-input-badge mc-rail-needs"
@@ -1452,6 +1458,32 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
         </ContextMenuPopover>
       )}
     </CardFrame>
+    {labeled && (
+      // Sibling of the rail, not a child: the rail scrolls, and a child handle
+      // would scroll away with the rows. Negative margins center it on the seam.
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize project rail"
+        aria-valuemin={LABELED_BAR_MIN_WIDTH}
+        aria-valuemax={LABELED_BAR_MAX_WIDTH}
+        aria-valuenow={labeledWidth}
+        tabIndex={0}
+        className="mc-rail-resize"
+        title="Drag to resize, double-click to reset"
+        onMouseDown={(e) => {
+          if (e.button !== 0) return;
+          clearHoverLabel();
+          onRailResizeMouseDown(e);
+        }}
+        onDoubleClick={() => resizeRail(LABELED_BAR_WIDTH)}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          resizeRail(labeledWidth + (e.key === "ArrowRight" ? 1 : -1) * LABELED_RESIZE_STEP);
+        }}
+      />
+    )}
     {hoverLabel &&
       !projectDrag &&
       !groupDrag &&

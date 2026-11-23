@@ -3796,9 +3796,9 @@ body[data-card-glow] .cursor-glow {
   outline-offset: 1px;
 }
 
-/* Labeled rail rows: the name carries the identity, the monogram chip is a
-   color key. Running/needs-input/hotkey markers sit at the trailing edge so the
-   names stay left-aligned and scannable as one column. */
+/* Labeled rail rows: the name alone carries the identity (no monogram chip, so
+   long names keep their width). Running/needs-input/hotkey markers sit at the
+   trailing edge so the names stay left-aligned and scannable as one column. */
 .mc-rail-name {
   flex: 1;
   min-width: 0;
@@ -3828,6 +3828,15 @@ body[data-card-glow] .cursor-glow {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+}
+/* Up to four dots fill a 2×2 block column by column: one or two dots take a
+   single 5px column, so the meta strip costs at most 13px of name room. */
+.mc-rail-dots {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 5px);
+  grid-auto-columns: 5px;
+  gap: 3px;
 }
 .mc-rail-dot {
   width: 5px;
@@ -3877,6 +3886,35 @@ body[data-card-glow] .cursor-glow {
 .mc-rail-toggle:hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text-dim);
+}
+/* Labeled-rail resize handle: an 8px hit strip straddling the rail's right
+   edge; a 2px accent line shows on hover, drag and keyboard focus. */
+.mc-rail-resize {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 8px;
+  margin: 0 -4px;
+  cursor: col-resize;
+  outline: none;
+  touch-action: none;
+}
+.mc-rail-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+.mc-rail-resize:hover::after,
+.mc-rail-resize:active::after {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.mc-rail-resize:focus-visible::after {
+  background: color-mix(in srgb, var(--accent) 88%, transparent);
 }
 
 /* Group-cluster header in the pinned rail (ProjectBar.tsx). The keycap + name

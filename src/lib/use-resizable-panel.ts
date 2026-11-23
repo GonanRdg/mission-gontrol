@@ -127,5 +127,15 @@ export function useResizablePanel(opts: {
     [axis, resizeEdge, clampSize, finishDrag],
   );
 
-  return { size, onMouseDown };
+  /** Set the size directly (keyboard steps, double-click reset), clamped like a drag. */
+  const resizeTo = useCallback(
+    (value: number) => {
+      const next = clampSize(value);
+      setSize(next);
+      onSizeChangeRef.current?.(next);
+    },
+    [clampSize],
+  );
+
+  return { size, onMouseDown, resizeTo };
 }
