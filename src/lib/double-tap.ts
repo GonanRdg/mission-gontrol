@@ -1,5 +1,5 @@
 /** Modifier keys that can be double-tapped on their own as a shortcut. */
-export type DoubleTapKey = "Shift" | "Control";
+export type DoubleTapKey = "Control" | "Alt" | "Meta" | "Shift";
 
 type TapKeyDown = Pick<
   KeyboardEvent,
@@ -12,9 +12,18 @@ const MAX_TAP_MS = 250;
 /** The second release must follow the first within this window. */
 const MAX_GAP_MS = 400;
 
+const MODIFIER_FLAG = {
+  Control: "ctrlKey",
+  Alt: "altKey",
+  Meta: "metaKey",
+  Shift: "shiftKey",
+} as const satisfies Record<DoubleTapKey, keyof TapKeyUp>;
+
 /** Any modifier other than the tapped key itself (which reports its own flag). */
 function otherModifierHeld(event: TapKeyUp, tapKey: DoubleTapKey): boolean {
-  return event.altKey || event.metaKey || (tapKey === "Shift" ? event.ctrlKey : event.shiftKey);
+  return (Object.keys(MODIFIER_FLAG) as DoubleTapKey[]).some(
+    (key) => key !== tapKey && event[MODIFIER_FLAG[key]],
+  );
 }
 
 /**

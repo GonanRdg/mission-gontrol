@@ -110,3 +110,47 @@ describe("double Control", () => {
     expect(tap(detector, 100)).toBe(false);
   });
 });
+
+describe("double Option / Command", () => {
+  // Like Control, macOS sets the key's own flag on keydown and clears it on keyup.
+  const keys = [
+    { key: "Alt", flag: "altKey" },
+    { key: "Meta", flag: "metaKey" },
+  ] as const;
+
+  for (const { key, flag } of keys) {
+    const down = { ...none, key, [flag]: true };
+    const up = { ...none, key };
+    const tap = (detector: ReturnType<typeof createDoubleTapDetector>, at: number) => {
+      detector.keydown(down, at);
+      return detector.keyup(up, at + 40);
+    };
+
+    it(`fires for two clean ${key} taps`, () => {
+      const detector = createDoubleTapDetector(key);
+      expect(tap(detector, 0)).toBe(false);
+      expect(tap(detector, 150)).toBe(true);
+    });
+
+    it(`does not fire for ${key} with another modifier held or a chord in between`, () => {
+      const withCtrl = createDoubleTapDetector(key);
+      tap(withCtrl, 0);
+      withCtrl.keydown({ ...down, ctrlKey: true }, 100);
+      expect(withCtrl.keyup({ ...up, ctrlKey: true }, 140)).toBe(false);
+
+      const chord = createDoubleTapDetector(key);
+      tap(chord, 0);
+      chord.keydown(down, 100);
+      chord.keydown({ ...down, key: "k" }, 110);
+      expect(chord.keyup(up, 130)).toBe(false);
+    });
+  }
+
+  it("ignores taps of a different modifier", () => {
+    const detector = createDoubleTapDetector("Alt");
+    detector.keydown(ctrlDown, 0);
+    detector.keyup(ctrlUp, 40);
+    detector.keydown(ctrlDown, 100);
+    expect(detector.keyup(ctrlUp, 140)).toBe(false);
+  });
+});

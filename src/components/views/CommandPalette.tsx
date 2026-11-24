@@ -23,8 +23,7 @@ import { exitFocusSession, isFocusPath } from "~/lib/focus-session";
 import { scopeKeyForProject } from "~/lib/scoped-project";
 import { LOCAL_SCOPE_ID } from "~/shared/sandbox";
 import { readJson, writeJson } from "~/lib/local-storage-json";
-import { doubleShiftEnabled } from "~/lib/command-palette-preferences";
-import { createDoubleTapDetector } from "~/lib/double-tap";
+import { createActionDoubleTapDetector } from "~/lib/double-tap-preferences";
 import {
   OPEN_COMMAND_PALETTE,
   rankPaletteItems, setCommandPaletteOpen, useRegisteredPaletteCommands,
@@ -82,7 +81,7 @@ export function CommandPalette() {
   };
 
   useEffect(() => {
-    const detector = createDoubleTapDetector("Shift");
+    const detector = createActionDoubleTapDetector("commandPalette");
     const open = () => {
       if (executing.current || latest.current.target || isSettingsOverlayOpen() || document.querySelector('[data-modal-open], [role="dialog"][aria-modal="true"]')) return;
       const state = latest.current;
@@ -122,7 +121,7 @@ export function CommandPalette() {
       event.preventDefault(); event.stopImmediatePropagation(); open();
     };
     const keyup = (event: KeyboardEvent) => {
-      if (detector.keyup(event, event.timeStamp) && doubleShiftEnabled()) open();
+      if (detector.keyup(event, event.timeStamp)) open();
     };
     window.addEventListener(OPEN_COMMAND_PALETTE, open);
     window.addEventListener("keydown", keydown, true);

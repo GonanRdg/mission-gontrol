@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Btn } from "~/components/ui/Btn";
-import { doubleShiftEnabled, doubleShiftPreference } from "~/lib/command-palette-preferences";
-import { doubleControlEnabled, doubleControlPreference } from "~/lib/arrow-mode";
+import {
+  DOUBLE_TAP_CHOICES,
+  doubleTapAssignments,
+  setDoubleTapChoice,
+  type DoubleTapAction,
+  type DoubleTapAssignments,
+  type DoubleTapChoice,
+} from "~/lib/double-tap-preferences";
 import { KbdCombo } from "~/components/ui/Kbd";
 import { StaticHotkeyTooltip } from "~/components/ui/Tooltip";
 import { useKeybindings } from "~/lib/keybindings/store";
@@ -12,8 +18,7 @@ import { formatPinnedSlotBindingParts } from "~/lib/keybindings/format";
 import { ACTION_META, HOTKEY_ACTIONS, type Binding, type HotkeyAction } from "~/lib/keybindings/types";
 
 export function KeybindingsSettings() {
-  const [doubleShift, setDoubleShift] = useState(doubleShiftEnabled);
-  const [doubleControl, setDoubleControl] = useState(doubleControlEnabled);
+  const [doubleTap, setDoubleTap] = useState(doubleTapAssignments);
   const { bindings, setBinding, resetBinding, resetAll } = useKeybindings();
   const [recordingFor, setRecordingFor] = useState<HotkeyAction | null>(null);
   const [pendingBinding, setPendingBinding] = useState<Binding | null>(null);
@@ -84,20 +89,20 @@ export function KeybindingsSettings() {
 
   return (
     <div>
-      <label style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "center" }}>
-        <input type="checkbox" checked={doubleShift} onChange={(event) => {
-          setDoubleShift(event.target.checked);
-          doubleShiftPreference.write(event.target.checked);
-        }} />
-        Open command palette by pressing Shift twice
-      </label>
-      <label style={{ display: "flex", gap: 10, marginBottom: 20, alignItems: "center" }}>
-        <input type="checkbox" checked={doubleControl} onChange={(event) => {
-          setDoubleControl(event.target.checked);
-          doubleControlPreference.write(event.target.checked);
-        }} />
-        Enter arrow mode by pressing Control twice
-      </label>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
+        {DOUBLE_TAP_ROWS.map(({ action, label }) => (
+          <DoubleTapPicker
+            key={action}
+            action={action}
+            label={label}
+            assignments={doubleTap}
+            onChange={(choice) => {
+              setDoubleTapChoice(action, choice);
+              setDoubleTap(doubleTapAssignments());
+            }}
+          />
+        ))}
+      </div>
       {conflicts.size > 0 && (
         <ConflictBanner count={conflicts.size} />
       )}
@@ -140,6 +145,62 @@ export function KeybindingsSettings() {
         </Btn>
       </div>
     </div>
+  );
+}
+
+const DOUBLE_TAP_ROWS: { action: DoubleTapAction; label: string }[] = [
+  { action: "commandPalette", label: "Open command palette" },
+  { action: "arrowMode", label: "Enter arrow mode" },
+];
+
+const DOUBLE_TAP_LABEL: Record<DoubleTapChoice, string> = {
+  Control: "Control ⌃",
+  Alt: "Option ⌥",
+  Meta: "Command ⌘",
+  Shift: "Shift ⇧",
+  off: "Off",
+};
+
+/** One modifier per action: a key already assigned to the other action is shown but disabled. */
+function DoubleTapPicker({
+  action,
+  label,
+  assignments,
+  onChange,
+}: {
+  action: DoubleTapAction;
+  label: string;
+  assignments: DoubleTapAssignments;
+  onChange: (choice: DoubleTapChoice) => void;
+}) {
+  const other = DOUBLE_TAP_ROWS.find((row) => row.action !== action)!;
+  return (
+    <label style={{ display: "flex", gap: 10, alignItems: "center", fontFamily: "var(--mono)", fontSize: 12 }}>
+      <span style={{ flex: 1 }}>{label} by pressing twice</span>
+      <select
+        value={assignments[action]}
+        data-double-tap={action}
+        onChange={(event) => onChange(event.target.value as DoubleTapChoice)}
+        style={{
+          padding: "6px 8px",
+          borderRadius: 7,
+          border: "1px solid var(--border)",
+          background: "var(--surface-1)",
+          color: "var(--text)",
+          fontFamily: "var(--mono)",
+          fontSize: 12,
+        }}
+      >
+        {DOUBLE_TAP_CHOICES.map((choice) => {
+          const taken = choice !== "off" && assignments[other.action] === choice;
+          return (
+            <option key={choice} value={choice} disabled={taken}>
+              {DOUBLE_TAP_LABEL[choice]}{taken ? ` (${other.label.toLowerCase()})` : ""}
+            </option>
+          );
+        })}
+      </select>
+    </label>
   );
 }
 

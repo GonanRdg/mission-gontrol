@@ -70,7 +70,7 @@ export const ACTION_META: Record<HotkeyAction, { label: string; description: str
   "nav.arrowMode": {
     label: "Arrow mode",
     description:
-      "Leave the terminal or a text field for the session list (or the project rail when there is none) so arrow keys move around the app; press again in the session list to return to the open session's terminal. Pressing Control twice does the same.",
+      "Leave the terminal or a text field for the session list (or the project rail when there is none) so arrow keys move around the app; press again in the session list to return to the open session's terminal. Double-tapping its modifier (Control by default, set above) does the same.",
   },
   "search.focus": { label: "Focus search", description: "Focus the project search field on the home page." },
   "terminal.toggle": { label: "Toggle terminal panel", description: "Show or hide the bottom terminal panel." },
