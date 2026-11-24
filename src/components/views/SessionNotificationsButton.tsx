@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Btn } from "~/components/ui/Btn";
 import { CardFrame } from "~/components/ui/CardFrame";
@@ -9,7 +9,9 @@ import {
   type AppNotification,
   type GitRemoteActionNotification,
 } from "~/lib/session-notification-store";
+import { isRovingKey, nextRovingIndex } from "~/lib/focus-zones";
 import { useHideableMenu } from "~/lib/hideable-elements";
+import { useHotkey } from "~/lib/use-hotkey";
 import { useSettings } from "~/queries";
 import { DEFAULT_HEADER_BUTTON_VISIBILITY } from "~/shared/header-buttons";
 import { useSuspendAppDragRegion } from "~/lib/use-dismissable-menu";
@@ -32,6 +34,10 @@ export function SessionNotificationsButton({
   useSuspendAppDragRegion(open);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  // Where Escape sends focus back: the element focused when the panel opened
+  // (a terminal, for the shortcut), else the bell.
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const sorted = useMemo(
     () =>
       [...notifications].sort((a, b) => {
@@ -44,16 +50,62 @@ export function SessionNotificationsButton({
   const visibleCount = Math.min(sorted.length, 9);
   const hasNotifications = sorted.length > 0;
 
+  const openPanel = () => {
+    const active = document.activeElement;
+    returnFocusRef.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+    setOpen(true);
+  };
+
+  const closeAndRestoreFocus = () => {
+    setOpen(false);
+    const target = returnFocusRef.current;
+    requestAnimationFrame(() => {
+      if (target?.isConnected) target.focus();
+      else triggerRef.current?.focus();
+    });
+  };
+
+  useHotkey(
+    "notifications.open",
+    (event) => {
+      if (event.repeat) return;
+      if (open) closeAndRestoreFocus();
+      else openPanel();
+    },
+    { capture: true, enabled: visible },
+  );
+
+  // Opening moves focus onto the newest entry (or the panel when empty) so the
+  // arrows work at once.
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      (panel?.querySelector<HTMLElement>("[data-notification-item]") ?? panel)?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  const onListKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (!isRovingKey(event.key)) return;
+    event.preventDefault();
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>("[data-notification-item]"),
+    );
+    const from = (event.target as HTMLElement).closest<HTMLElement>("[data-notification-item]");
+    const next = nextRovingIndex(from ? items.indexOf(from) : -1, items.length, event.key);
+    if (next != null) items[next]!.focus();
+  };
+
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        requestAnimationFrame(() => triggerRef.current?.focus());
-      }
+      if (event.key === "Escape") closeAndRestoreFocus();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -101,7 +153,7 @@ export function SessionNotificationsButton({
         ref={triggerRef}
         type="button"
         className="mc-btn mc-btn-ghost mc-btn-md"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => (open ? setOpen(false) : openPanel())}
         onContextMenu={hideElementContextMenu("header-button:notifications")}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -147,8 +199,10 @@ export function SessionNotificationsButton({
       )}
       {open && (
         <CardFrame
+          ref={panelRef}
           role="dialog"
           aria-label="Notifications"
+          tabIndex={-1}
           solid
           style={{
             position: "absolute",
@@ -162,6 +216,7 @@ export function SessionNotificationsButton({
             gap: 8,
             boxShadow: "0 16px 36px rgba(0,0,0,0.46)",
             zIndex: 200,
+            outline: "none",
           }}
         >
           <div
@@ -212,6 +267,7 @@ export function SessionNotificationsButton({
             </div>
           </div>
           <div
+            onKeyDown={onListKeyDown}
             style={{
               maxHeight: 320,
               overflowY: "auto",
@@ -285,6 +341,15 @@ function NotificationRow({
   return (
     <div
       role="none"
+      data-notification-item=""
+      className="mc-notification-row"
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        // Enter on the row itself opens it; Enter on its buttons stays their click.
+        if (event.key !== "Enter" || event.target !== event.currentTarget || isGit) return;
+        event.preventDefault();
+        onOpen();
+      }}
       style={{
         display: "grid",
         gridTemplateColumns: "minmax(0, 1fr) auto auto",

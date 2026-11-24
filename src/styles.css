@@ -745,6 +745,12 @@ body[data-suspend-app-drag] .mc-topbar {
   outline-offset: 3px;
 }
 
+/* Notification rows are keyboard-roved (bell panel); inset so the scrolling list does not clip it. */
+.mc-notification-row:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 82%, white);
+  outline-offset: -2px;
+}
+
 /* Logo + wordmark home button in the top bar: CSS-driven hover + focus so it
    feeds back like the rest of the chrome (no JS hover state, no re-render). */
 .mc-topbar-home {

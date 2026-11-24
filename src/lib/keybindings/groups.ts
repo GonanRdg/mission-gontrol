@@ -79,7 +79,13 @@ export const KEYBINDING_GROUPS: KeybindingGroup[] = [
     id: "general",
     label: "General",
     description: "Shared shortcuts that apply across dialogs and forms.",
-    actions: ["command.palette", "nav.arrowMode", "dialog.submit", "voice.pushToTalk"],
+    actions: [
+      "command.palette",
+      "nav.arrowMode",
+      "notifications.open",
+      "dialog.submit",
+      "voice.pushToTalk",
+    ],
   },
 ];
 

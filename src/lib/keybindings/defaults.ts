@@ -61,4 +61,7 @@ export const DEFAULT_BINDINGS: BindingMap = {
   // same ]/[ mnemonic, third modifier tier for the group context.
   "group.next": makeBinding({ mod: true, alt: true, key: "]" }),
   "group.prev": makeBinding({ mod: true, alt: true, key: "[" }),
+  // "N for notifications". mod+N is agent.new; mod+Shift+I would be the
+  // devtools toggle on Windows/Linux, so the bell takes the Shift tier of N.
+  "notifications.open": makeBinding({ mod: true, shift: true, key: "n" }),
 };

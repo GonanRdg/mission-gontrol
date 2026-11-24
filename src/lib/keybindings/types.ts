@@ -43,6 +43,7 @@ export const HOTKEY_ACTIONS = [
   "screenshot.capture",
   "group.next",
   "group.prev",
+  "notifications.open",
 ] as const;
 
 export type HotkeyAction = (typeof HOTKEY_ACTIONS)[number];
@@ -159,5 +160,10 @@ export const ACTION_META: Record<HotkeyAction, { label: string; description: str
   "group.prev": {
     label: "Previous group",
     description: "Cycle the active project group backward (Ungrouped → each group → All).",
+  },
+  "notifications.open": {
+    label: "Notifications",
+    description:
+      "Open or close the notifications panel with focus on the newest entry; ↑/↓ move, Enter opens that session, Esc closes and returns focus.",
   },
 };
