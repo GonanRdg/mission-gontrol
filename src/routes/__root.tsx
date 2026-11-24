@@ -992,37 +992,39 @@ function Shell() {
         >
           <div style={{ flex: 1, display: "flex", overflow: "hidden", minHeight: 0 }}>
             <ProjectBar disabled={activeResuming} />
-            <div
-              style={{
-                position: "relative",
-                flex: 1,
-                // Grid view lives inside the Outlet, so the expanded-terminal
-                // flag must never hide it — both can be true at once (the
-                // expand flag persists per project, the grid flag globally).
-                display: sessionExpanded && !gridActive ? "none" : "flex",
-                flexDirection: "column",
-                overflow: "hidden",
-                // On the project detail view the terminal panel sits to the
-                // right; floor the left panel so dragging the terminal wider
-                // shrinks the terminal instead of wrapping the session columns.
-                // In grid view the panel is hidden, so let the Outlet go full width.
-                minWidth: projectId && !gridActive ? 640 : 0,
-                minHeight: 0,
-              }}
-            >
-              <Outlet />
-              {activeResuming && activeSandbox && <SandboxResumingOverlay name={activeSandbox.name} />}
+            {/* Content row: the Outlet and the docked session panel only, so the
+             * panel sizes against what is left of the resizable rail. */}
+            <div style={{ flex: 1, display: "flex", overflow: "hidden", minWidth: 0, minHeight: 0 }}>
+              <div
+                style={{
+                  position: "relative",
+                  flex: 1,
+                  // Grid view lives inside the Outlet, so the expanded-terminal
+                  // flag must never hide it — both can be true at once (the
+                  // expand flag persists per project, the grid flag globally).
+                  display: sessionExpanded && !gridActive ? "none" : "flex",
+                  flexDirection: "column",
+                  overflow: "hidden",
+                  // The session list floor is enforced by the panel's max-width
+                  // (TerminalPanel), which can yield it when the row is too narrow.
+                  minWidth: 0,
+                  minHeight: 0,
+                }}
+              >
+                <Outlet />
+                {activeResuming && activeSandbox && <SandboxResumingOverlay name={activeSandbox.name} />}
+              </div>
+              {projectId && !gridActive && (
+                <ProjectTerminalPanel
+                  projectId={projectId}
+                  onClose={close}
+                  onHide={deselect}
+                  onPtyReady={setPtyId}
+                  expanded={sessionExpanded}
+                  onToggleExpanded={toggleTerminalExpanded}
+                />
+              )}
             </div>
-            {projectId && !gridActive && (
-              <ProjectTerminalPanel
-                projectId={projectId}
-                onClose={close}
-                onHide={deselect}
-                onPtyReady={setPtyId}
-                expanded={sessionExpanded}
-                onToggleExpanded={toggleTerminalExpanded}
-              />
-            )}
           </div>
           <UserTerminalPanel />
         </div>

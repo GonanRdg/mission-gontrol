@@ -66,7 +66,7 @@ export function SessionsTable({
                     <th colSpan={4} scope="rowgroup">
                       <div className="mc-sessions-section-header">
                         <span className="mc-sessions-status-dot" style={{ background: section.color }} aria-hidden />
-                        <span>{section.title}</span>
+                        <span className="mc-sessions-section-title">{section.title}</span>
                         <span className="mc-sessions-section-count">{section.tasks.length}</span>
                         {section.headerAction && <div className="mc-sessions-section-action">{section.headerAction}</div>}
                       </div>
@@ -112,7 +112,9 @@ export function SessionsTable({
                               style={{ background: task.archived ? "var(--text-dim)" : status.color }}
                               aria-hidden
                             />
-                            {task.archived ? "Archived" : status.label}
+                            <span className="mc-sessions-status-label">
+                              {task.archived ? "Archived" : status.label}
+                            </span>
                           </span>
                         </td>
                         <td className="mc-sessions-updated">

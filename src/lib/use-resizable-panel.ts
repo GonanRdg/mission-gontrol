@@ -2,6 +2,25 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Axis = "x" | "y";
 
+/** Clamp to [minSize, maxSize]; the floor wins when the bounds cross. */
+export function clampPanelSize(value: number, minSize: number, maxSize: number): number {
+  return Math.max(minSize, Math.min(maxSize, value));
+}
+
+/**
+ * Size after dragging the handle from `start` to `coord`. A "start" edge is the
+ * panel's left/top edge (panel anchored right/bottom), so moving the pointer
+ * toward lower coordinates grows it; an "end" edge grows toward higher ones.
+ */
+export function dragPanelSize(
+  startSize: number,
+  start: number,
+  coord: number,
+  resizeEdge: "start" | "end",
+): number {
+  return startSize + (resizeEdge === "start" ? start - coord : coord - start);
+}
+
 export function useResizablePanel(opts: {
   storageKey: string;
   axis: Axis;
@@ -28,7 +47,7 @@ export function useResizablePanel(opts: {
       if (typeof window === "undefined") return Math.max(minSize, value);
       const viewport = axis === "x" ? window.innerWidth : window.innerHeight;
       const upperBound = maxSize ? maxSize(viewport) : viewport - minSize;
-      return Math.max(minSize, Math.min(upperBound, value));
+      return clampPanelSize(value, minSize, upperBound);
     },
     [axis, maxSize, minSize],
   );
@@ -48,7 +67,7 @@ export function useResizablePanel(opts: {
     if (typeof window === "undefined") return Math.max(minSize, preferred);
     const viewport = axis === "x" ? window.innerWidth : window.innerHeight;
     const upperBound = maxSize ? maxSize(viewport) : viewport - minSize;
-    return Math.max(minSize, Math.min(upperBound, preferred));
+    return clampPanelSize(preferred, minSize, upperBound);
   });
 
   const sizeRef = useRef(size);
@@ -103,15 +122,16 @@ export function useResizablePanel(opts: {
       e.preventDefault();
       const startCoord = axis === "x" ? e.clientX : e.clientY;
       isDraggingRef.current = true;
-      dragRef.current = { start: startCoord, startSize: sizeRef.current };
+      // Start from the clamped size: a stored size the layout no longer fits
+      // (window shrank, a neighbour grew) would otherwise leave a dead zone
+      // where the pointer moves and nothing resizes.
+      dragRef.current = { start: startCoord, startSize: clampSize(sizeRef.current) };
       const onMove = (ev: MouseEvent) => {
         if (!dragRef.current || !isDraggingRef.current) return;
         const cur = axis === "x" ? ev.clientX : ev.clientY;
-        const delta =
-          resizeEdge === "start"
-            ? dragRef.current.start - cur
-            : cur - dragRef.current.start;
-        const next = clampSize(dragRef.current.startSize + delta);
+        const next = clampSize(
+          dragPanelSize(dragRef.current.startSize, dragRef.current.start, cur, resizeEdge),
+        );
         setSize(next);
       };
       const onUp = () => {

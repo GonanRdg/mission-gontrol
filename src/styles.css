@@ -2949,6 +2949,7 @@ html[data-window-idle] .mc-pet * {
 
 .mc-sessions-table-scroll {
   overflow-x: auto;
+  container: sessions-table / inline-size;
 }
 
 .mc-sessions-table {
@@ -2998,6 +2999,14 @@ html[data-window-idle] .mc-pet * {
   font-size: 11px;
   font-weight: 600;
   text-align: left;
+}
+
+/* Gives way to the header action (Archive all) in a narrow list. */
+.mc-sessions-section-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mc-sessions-section-count {
@@ -3116,6 +3125,43 @@ html[data-window-idle] .mc-pet * {
   color: var(--text-dim);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+/* Narrow list (terminal panel dragged wide, small window): the fixed status,
+   time and action columns would leave the title no room. Rows already sit
+   under a status section header, so the status keeps only its dot, and the
+   row actions float over the row's right end instead of reserving a column. */
+@container sessions-table (max-width: 480px) {
+  .mc-sessions-status-col {
+    width: 30px;
+  }
+  .mc-sessions-status-label {
+    display: none;
+  }
+  .mc-sessions-updated-col {
+    width: 72px;
+  }
+  .mc-sessions-actions-col {
+    width: 0;
+  }
+  .mc-sessions-row td:last-child {
+    position: relative;
+    padding: 0;
+  }
+  .mc-sessions-row .mc-session-actions[data-layout="table"] {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    padding-left: 6px;
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface-1));
+  }
+  /* Attention rows keep actions visible in the wide layout; here that would
+     hide their time, so they wait for hover, focus or selection like the rest. */
+  .mc-sessions-row[data-attention="true"]:not(:hover, :focus-within, [data-selected="true"])
+    .mc-session-actions[data-layout="table"] {
+    visibility: hidden;
+  }
 }
 
 .mc-projects-table-scroll {

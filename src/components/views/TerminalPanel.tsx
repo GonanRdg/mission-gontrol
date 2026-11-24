@@ -23,7 +23,16 @@ export type OpenTerminal = TerminalDescriptor & {
   task: Task;
 };
 
+// ~47 (painted) / ~54 (flat) columns: room for an agent's input box and status line.
 const MIN_WIDTH = 380;
+// Session list floor beside the panel: title, status and time stay readable.
+const SESSION_LIST_MIN_WIDTH = 320;
+
+/** Widest the panel may get: its row minus the session list floor. */
+function panelMaxWidth(panel: HTMLElement | null): number {
+  const row = panel?.parentElement;
+  return row ? row.clientWidth - SESSION_LIST_MIN_WIDTH : Number.POSITIVE_INFINITY;
+}
 
 export function TerminalPanel({
   active,
@@ -185,15 +194,15 @@ export function TerminalPanel({
     return () => window.clearTimeout(poll);
   }, [gridFocusRequest, consumeGridFocusRequest, activeTaskId]);
 
+  // Bound by the live row width, not the window: the project rail beside the
+  // row is resizable, so any fixed reservation drifts out of date.
+  const maxSize = useCallback(() => panelMaxWidth(rootRef.current), []);
   const { size: width, onMouseDown: onResizeMouseDown } = useResizablePanel({
     storageKey: "mc:agentsPanelWidth",
     axis: "x",
     defaultSize: 560,
     minSize: MIN_WIDTH,
-    // Reserve room for the ProjectBar (~96px) plus the project view's 640px
-    // left-panel floor so dragging the terminal wider shrinks itself rather
-    // than clipping/wrapping the session columns.
-    maxSize: (vw) => vw - 736,
+    maxSize,
   });
 
   if (!active) return null;
@@ -206,11 +215,13 @@ export function TerminalPanel({
       style={{
         width: expanded ? "100%" : width,
         flex: expanded ? 1 : undefined,
-        minWidth: expanded ? 0 : MIN_WIDTH,
-        // Hard cap relative to the actual flex-row width (not window.innerWidth)
-        // so the panel can never paint past the right edge: 96px ProjectBar +
-        // the project view's 640px left-panel floor = 736px reserved.
-        maxWidth: expanded ? undefined : "calc(100% - 736px)",
+        // The row holds only the session list and this panel, so the caps are
+        // relative to it and hold between re-clamps (rail resize, reload with
+        // a width stored on a bigger screen). When the row can't fit both
+        // floors, min-width beats max-width: the terminal keeps its minimum
+        // and the session list takes what is left.
+        minWidth: expanded ? 0 : `min(${MIN_WIDTH}px, 100%)`,
+        maxWidth: expanded ? undefined : `calc(100% - ${SESSION_LIST_MIN_WIDTH}px)`,
         display: "flex",
         flexDirection: "column",
         flexShrink: 0,
