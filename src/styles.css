@@ -1609,6 +1609,34 @@ body[data-suspend-app-drag] .mc-topbar {
   background: transparent;
 }
 
+/* Painted frames draw their ring in the inner ~7px of the 16px border; the
+   outer ~9px is transparent art margin. Side by side, two frames therefore
+   read ~19px apart at zero box gap. Overlap those margins so neighbouring
+   rings (rail | project column | session panel, and the terminals footer
+   below) sit ~7px apart. */
+:root:not([data-minimal="true"]) .mc-project-rail {
+  margin-right: -6px;
+}
+:root:not([data-minimal="true"]) .mc-project-rail + :not(.mc-rail-resize),
+:root:not([data-minimal="true"]) .mc-project-rail + .mc-rail-resize + * {
+  margin-left: -6px;
+}
+:root:not([data-minimal="true"]) * + [data-session-terminal-panel] {
+  margin-left: -12px;
+}
+:root:not([data-minimal="true"]) * + [data-user-terminal-panel] {
+  margin-top: -12px;
+}
+/* Session list runs into the project frame's transparent border margin (its
+   overflow clips at the padding edge, short of the table frame's ring), so
+   the table ring sits ~5px inside the column ring. */
+:root:not([data-minimal="true"]) .mc-session-list {
+  margin-inline: -12px;
+}
+:root:not([data-minimal="true"]) .mc-sessions-archived-link {
+  margin-top: -8px;
+}
+
 .mc-project-header-trigger {
   border: 1px solid transparent;
   background: transparent;
@@ -5014,7 +5042,7 @@ body[data-card-glow] .cursor-glow {
    strip edges. Overrides the component's inline padding, so it needs
    !important. */
 [data-minimal="true"] .mc-project-header {
-  padding: 6px 20px !important;
+  padding: 6px 10px !important;
 }
 
 /* Pinned-project hotkey badge (1, 2, …). The component's inline chip is

@@ -2991,8 +2991,8 @@ function ProjectPage() {
             gap: 8,
             rowGap: 6,
             flexWrap: "wrap",
-            margin: showGrid ? "-8px -8px 8px" : "-8px -8px 12px",
-            padding: "12px 16px 10px",
+            margin: "-8px -8px 6px",
+            padding: "6px 10px",
             position: "relative",
             isolation: "isolate",
             zIndex: 2,
@@ -3469,6 +3469,7 @@ function ProjectPage() {
         )}
 
         <div
+          className="mc-session-list"
           data-focus-zone="sessions"
           data-project-id={id}
           onKeyDown={handleSessionListKeyDown}
@@ -3493,7 +3494,6 @@ function ProjectPage() {
             display: "flex",
             flexDirection: "column",
             gap: sessionListLayout === "table" ? 8 : 24,
-            paddingInline: 12,
             boxSizing: "border-box",
           }}
         >
@@ -3599,11 +3599,11 @@ function ProjectPage() {
               ))}
               {!showArchived && hasArchivedTasks && (
                 <div
+                  className="mc-sessions-archived-link"
                   style={{
                     display: "flex",
                     justifyContent: "center",
-                    paddingTop: 4,
-                    paddingBottom: 12,
+                    paddingBottom: 8,
                   }}
                 >
                   <Btn
