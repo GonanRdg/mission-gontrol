@@ -47,6 +47,7 @@ import {
   createTerminalOptions,
   createTerminalTheme,
   fitTerminalSurface,
+  proposeTerminalSurfaceSize,
   getCurrentTerminalFont,
   getTerminalColorScheme,
   terminalNeedsTransparency,
@@ -123,6 +124,7 @@ import {
   createSettledFit,
   createSettledPtyResize,
   resizePtyToTerminal,
+  createShrinkFirstFit,
   resyncPtyAfterSpawn,
 } from "~/lib/terminal-resize";
 import { rememberSessionPaneSize } from "~/lib/session-pane-size";
@@ -895,6 +897,23 @@ export function TerminalPane({
           ptyApi.resize(id, cols, rows);
         }
       });
+      const shrinkFirstFit = createShrinkFirstFit({
+        current: () => ({ cols: term.cols, rows: term.rows }),
+        propose: () => proposeTerminalSurfaceSize(term, fit),
+        hasPty: () => Boolean(activePtyId && ptyApi),
+        resizePty: (cols, rows) => {
+          const id = activePtyId;
+          if (!id || !ptyApi) return;
+          settledPtyResize.cancel();
+          rememberSessionPaneSize({ cols, rows });
+          void ptyApi.resize(id, cols, rows);
+        },
+        refit: () => {
+          if (!surface.destroyed) fitTerminalSurface(term, fit);
+        },
+        afterOutput: (fn) => term.write("", fn),
+      });
+      surface.fit = () => shrinkFirstFit.fit();
       const PENDING_ELECTRON_OUTPUT_MAX_CHARS = 64_000;
       let electronReplayPtyId: string | null = null;
       let electronReplayData: SequencedPtyData[] = [];
@@ -1130,6 +1149,7 @@ export function TerminalPane({
           data: (msg) => {
             clearSpawnAck(); // the agent is alive
             releaseSpawnHold();
+            shrinkFirstFit.noteOutput();
             if (electronReplayPtyId === msg.ptyId) {
               appendBoundedSequencedData(
                 electronReplayData,
@@ -1486,6 +1506,7 @@ export function TerminalPane({
         cancelAnimationFrame(rafHandle);
         clearSpawnAck();
         settledPtyResize.cancel();
+        shrinkFirstFit.cancel();
         releaseSpawnHold();
         for (const off of subscriptions) off();
         stopWatchingColorScheme();

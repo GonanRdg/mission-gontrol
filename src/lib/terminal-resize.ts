@@ -116,3 +116,97 @@ export function createSettledPtyResize(
     cancel: clear,
   };
 }
+
+/** Agent output must be quiet this long before a deferred shrink refit runs. */
+export const SHRINK_REDRAW_QUIET_MS = 50;
+/** Upper bound on the deferred shrink refit, for agents that never redraw. */
+export const SHRINK_REDRAW_MAX_MS = 400;
+
+export interface ShrinkFirstFitDeps {
+  /** The surface's current grid (xterm's cols/rows). */
+  current: () => TerminalSizeSource;
+  /** The grid the container now fits, or null when it can't be measured. */
+  propose: () => TerminalSizeSource | null;
+  /** Whether a PTY is attached to receive a resize. */
+  hasPty: () => boolean;
+  /** Resize the PTY now (no debounce). */
+  resizePty: (cols: number, rows: number) => void;
+  /** Refit the xterm surface to the container, synchronously. */
+  refit: () => void;
+  /**
+   * Run `fn` once output already handed to xterm is parsed (`term.write("", fn)`),
+   * so the deferred refit lands after the agent's redraw. Defaults to calling it now.
+   */
+  afterOutput?: (fn: () => void) => void;
+  quietMs?: number;
+  maxMs?: number;
+}
+
+export interface ShrinkFirstFit {
+  /** Fit the surface to its container; called once a container resize settles. */
+  fit(): void;
+  /** Report PTY output, so a deferred refit waits for the agent's redraw. */
+  noteOutput(): void;
+  /** Drop a deferred refit without running it — call from surface teardown. */
+  cancel(): void;
+}
+
+/**
+ * Surface fit that orders the PTY and xterm resizes by direction. Narrowing
+ * xterm reflows (re-wraps) every full-width row the agent last drew — box
+ * borders, right-aligned status lines — into two rows, and inline TUIs (Claude
+ * Code, opencode) repaint by moving the cursor up as many rows as their last
+ * frame had, so the extra wrapped rows survive as garbage around the prompt.
+ * On a width shrink the agent is resized first and repaints its frame at the
+ * new width while xterm is still wide (nothing wraps); xterm refits once that
+ * output goes quiet, and the already-narrow rows reflow unchanged. Growing
+ * keeps the xterm-first order: an agent drawing wide rows into the still-narrow
+ * xterm would wrap them instead.
+ */
+export function createShrinkFirstFit(deps: ShrinkFirstFitDeps): ShrinkFirstFit {
+  const quietMs = deps.quietMs ?? SHRINK_REDRAW_QUIET_MS;
+  const maxMs = deps.maxMs ?? SHRINK_REDRAW_MAX_MS;
+  let quietTimer: ReturnType<typeof setTimeout> | null = null;
+  let maxTimer: ReturnType<typeof setTimeout> | null = null;
+  let pending = false;
+  const cancel = () => {
+    if (quietTimer) clearTimeout(quietTimer);
+    if (maxTimer) clearTimeout(maxTimer);
+    quietTimer = null;
+    maxTimer = null;
+    pending = false;
+  };
+  const flush = () => {
+    cancel();
+    if (deps.afterOutput) deps.afterOutput(deps.refit);
+    else deps.refit();
+  };
+  return {
+    fit() {
+      // A deferred shrink already resized the PTY; whatever happens next must
+      // bring the PTY back in line with the surface.
+      const hadPending = pending;
+      cancel();
+      const current = deps.current();
+      const target = deps.propose();
+      if (target && deps.hasPty() && target.cols < current.cols) {
+        const size = normalizePtySize({ cols: target.cols, rows: target.rows });
+        deps.resizePty(size.cols, size.rows);
+        pending = true;
+        maxTimer = setTimeout(flush, maxMs);
+        return;
+      }
+      deps.refit();
+      if (hadPending && deps.hasPty()) {
+        const size = normalizePtySize(deps.current());
+        deps.resizePty(size.cols, size.rows);
+      }
+    },
+    noteOutput() {
+      if (!pending) return;
+      if (quietTimer) clearTimeout(quietTimer);
+      quietTimer = setTimeout(flush, quietMs);
+    },
+    cancel,
+  };
+}

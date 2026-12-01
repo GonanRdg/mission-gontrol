@@ -377,30 +377,22 @@ function restoreTerminalViewport(
 // column when it appears, which is fine); every other theme keeps the addon's
 // default. Mirrors FitAddon.proposeDimensions via the same internals, with a
 // fallback to the addon if those internals shift (e.g. an xterm upgrade).
-function fitFillingScrollbarGutter(
-  term: { cols: number; rows: number } & ScrollPreservingTerminal,
-  fit: { fit: () => void },
-): void {
-  if (!isFlatActive()) {
-    fit.fit();
-    return;
-  }
-  const t = term as unknown as {
-    element?: HTMLElement;
-    resize?: (cols: number, rows: number) => void;
-    _core?: {
-      _renderService?: {
-        dimensions?: { css?: { cell?: { width?: number; height?: number } } };
-        clear?: () => void;
-      };
+type FlatMeasurableTerminal = {
+  element?: HTMLElement;
+  _core?: {
+    _renderService?: {
+      dimensions?: { css?: { cell?: { width?: number; height?: number } } };
+      clear?: () => void;
     };
   };
+};
+
+/** The flat theme's gutter-free grid for the container, or null to defer to the addon. */
+function measureFlatGrid(term: unknown): { cols: number; rows: number } | null {
+  const t = term as FlatMeasurableTerminal;
   const cell = t._core?._renderService?.dimensions?.css?.cell;
   const parent = t.element?.parentElement;
-  if (!cell?.width || !cell?.height || !parent || !t.resize) {
-    fit.fit();
-    return;
-  }
+  if (!cell?.width || !cell?.height || !parent) return null;
   const ps = getComputedStyle(parent);
   const es = getComputedStyle(t.element!);
   const availH =
@@ -413,13 +405,41 @@ function fitFillingScrollbarGutter(
       parseInt(es.getPropertyValue("padding-left")));
   const cols = Math.max(2, Math.floor(availW / cell.width));
   const rows = Math.max(1, Math.floor(availH / cell.height));
-  if (Number.isNaN(cols) || Number.isNaN(rows)) {
+  if (Number.isNaN(cols) || Number.isNaN(rows)) return null;
+  return { cols, rows };
+}
+
+function fitFillingScrollbarGutter(
+  term: { cols: number; rows: number } & ScrollPreservingTerminal,
+  fit: { fit: () => void },
+): void {
+  const t = term as FlatMeasurableTerminal & { resize?: (cols: number, rows: number) => void };
+  const grid = isFlatActive() && t.resize ? measureFlatGrid(term) : null;
+  if (!grid || !t.resize) {
     fit.fit();
     return;
   }
-  if (term.cols !== cols || term.rows !== rows) {
+  if (term.cols !== grid.cols || term.rows !== grid.rows) {
     t._core?._renderService?.clear?.();
-    t.resize(cols, rows);
+    t.resize(grid.cols, grid.rows);
+  }
+}
+
+/**
+ * The grid `fitTerminalSurface` would apply, without applying it; null when
+ * the container can't be measured yet.
+ */
+export function proposeTerminalSurfaceSize(
+  term: unknown,
+  fit: { proposeDimensions: () => { cols: number; rows: number } | undefined },
+): { cols: number; rows: number } | null {
+  try {
+    const grid = isFlatActive() ? measureFlatGrid(term) : null;
+    const size = grid ?? fit.proposeDimensions();
+    if (!size || !Number.isFinite(size.cols) || !Number.isFinite(size.rows)) return null;
+    return { cols: size.cols, rows: size.rows };
+  } catch {
+    return null;
   }
 }
 
