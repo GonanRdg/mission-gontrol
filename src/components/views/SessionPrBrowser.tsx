@@ -7,6 +7,8 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "~/components/ui/Dropdow
 import { getElectron } from "~/lib/electron";
 import { openExternal } from "~/lib/open-external";
 import { isSettingsOverlayOpen } from "~/lib/settings-navigation";
+import { popupCoversPrBrowser } from "~/lib/pr-browser-popups";
+import { DRAG_SUSPEND_ATTR } from "~/lib/use-dismissable-menu";
 import {
   clampPrBrowserRatio, getPrBrowserLayout, MIN_PR_SPLIT_WIDTH, prBrowserSessionId,
   resolvePrBrowserPullRequest, setPrBrowserLayout, subscribePrBrowserLayout,
@@ -204,7 +206,7 @@ function PrPickerMenu({ browser, anchor, onClose, onEscape }: {
 }
 
 function visibleBounds(slot: HTMLElement): PrBrowserBounds | null {
-  if (isSettingsOverlayOpen() || document.querySelector('[data-modal-open], [role="dialog"][aria-modal="true"], [role="menu"]')) return null;
+  if (isSettingsOverlayOpen()) return null;
   if (getComputedStyle(slot).visibility === "hidden") return null;
   const rect = slot.getBoundingClientRect();
   let left = Math.max(0, rect.left), top = Math.max(0, rect.top);
@@ -231,6 +233,8 @@ export function SessionPrBrowser({ browser }: { browser: ReturnType<typeof useSe
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
+  // The page as it looked when a popup hid the view, so the pane doesn't go blank.
+  const [snapshot, setSnapshot] = useState<{ url: string; x: number; y: number; width: number; height: number } | null>(null);
   const draggingRef = useRef(false);
   draggingRef.current = dragging;
 
@@ -240,11 +244,13 @@ export function SessionPrBrowser({ browser }: { browser: ReturnType<typeof useSe
     if (!bridge || !slot || !pr) return;
     let alive = true, ready = false, busy = false, pending = false, frame = 0, animationFrame = 0;
     let previous = "";
+    let shown: PrBrowserBounds | null = null;
     const sync = async () => {
       frame = 0;
       if (!alive) return;
       if (busy) { pending = true; return; }
-      const bounds = draggingRef.current ? null : visibleBounds(slot);
+      const popup = !draggingRef.current && popupCoversPrBrowser(document, slot.getBoundingClientRect());
+      const bounds = draggingRef.current || popup ? null : visibleBounds(slot);
       const serialized = JSON.stringify(bounds);
       if (ready && serialized === previous) return;
       if (!ready && !bounds) return;
@@ -255,7 +261,13 @@ export function SessionPrBrowser({ browser }: { browser: ReturnType<typeof useSe
           ready = true;
           if (alive) { setNative(result); setError(null); }
           else await bridge.layout(sessionId, mountId, null);
-        } else await bridge.layout(sessionId, mountId, bounds);
+        } else {
+          const image = await bridge.layout(sessionId, mountId, bounds, popup);
+          const rect = slot.getBoundingClientRect();
+          if (alive) setSnapshot(image && shown ? { url: image, x: shown.x - rect.left, y: shown.y - rect.top,
+            width: shown.width, height: shown.height } : null);
+        }
+        shown = bounds;
         previous = serialized;
       } catch { if (alive) setError("Browser unavailable. Retry or open the PR externally."); }
       finally {
@@ -270,7 +282,7 @@ export function SessionPrBrowser({ browser }: { browser: ReturnType<typeof useSe
     const mutations = new MutationObserver((records) => {
       if (records.some((record) => !(record.target instanceof Element) || !record.target.closest(".xterm"))) schedule();
     });
-    mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden", "aria-hidden", "data-pr-resizing"] });
+    mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden", "aria-hidden", "data-pr-resizing", DRAG_SUSPEND_ATTR] });
     const trackAnimation = () => {
       cancelAnimationFrame(animationFrame);
       schedule();
@@ -347,7 +359,9 @@ export function SessionPrBrowser({ browser }: { browser: ReturnType<typeof useSe
         }}>Retry</Btn>
       </div>}
       <div ref={slotRef} className="mc-pr-browser-content" tabIndex={0} role="region"
-        aria-label={`PR #${pr.number} web page`} onFocus={() => void command("focus")}>
+        aria-label={`PR #${pr.number} web page`} onFocus={() => void command("focus")}
+        style={snapshot ? { backgroundImage: `url(${snapshot.url})`, backgroundRepeat: "no-repeat",
+          backgroundPosition: `${snapshot.x}px ${snapshot.y}px`, backgroundSize: `${snapshot.width}px ${snapshot.height}px` } : undefined}>
         {!native && !failure && <span className="mc-pr-browser-loading" role="status">Opening PR…</span>}
       </div>
     </section>

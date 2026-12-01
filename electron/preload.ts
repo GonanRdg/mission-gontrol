@@ -171,8 +171,8 @@ const electronAPI = {
   prBrowser: {
     show: (sessionId: string, mountId: string, url: string, bounds: PrBrowserBounds): Promise<PrBrowserState> =>
       ipcRenderer.invoke(IPC.prBrowserShow, sessionId, mountId, url, bounds),
-    layout: (sessionId: string, mountId: string, bounds: PrBrowserBounds | null): Promise<void> =>
-      ipcRenderer.invoke(IPC.prBrowserLayout, sessionId, mountId, bounds),
+    layout: (sessionId: string, mountId: string, bounds: PrBrowserBounds | null, snapshot?: boolean): Promise<string | null> =>
+      ipcRenderer.invoke(IPC.prBrowserLayout, sessionId, mountId, bounds, snapshot === true),
     command: (sessionId: string, command: PrBrowserCommand): Promise<PrBrowserState> =>
       ipcRenderer.invoke(IPC.prBrowserCommand, sessionId, command),
     destroy: (sessionId: string): Promise<void> => ipcRenderer.invoke(IPC.prBrowserDestroy, sessionId),

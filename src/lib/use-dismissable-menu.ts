@@ -6,10 +6,11 @@ import { useEffect, type RefObject } from "react";
  * is invisible to outside-press dismissal listeners. While a menu is open,
  * suspend dragging via a body attribute that styles.css turns into
  * `no-drag !important` — presses then land as normal events and dismiss the
- * menu. Ref-counted so overlapping menus don't re-enable drag early.
+ * menu. Ref-counted so overlapping menus don't re-enable drag early. The
+ * attribute doubles as the app-wide "a popup is open" signal (pr-browser-popups).
  */
 let dragSuspendCount = 0;
-const DRAG_SUSPEND_ATTR = "data-suspend-app-drag";
+export const DRAG_SUSPEND_ATTR = "data-suspend-app-drag";
 
 export function useSuspendAppDragRegion(active: boolean) {
   useEffect(() => {

@@ -366,7 +366,12 @@ export type ElectronBridge = {
   };
   prBrowser: {
     show: (sessionId: string, mountId: string, url: string, bounds: PrBrowserBounds) => Promise<PrBrowserState>;
-    layout: (sessionId: string, mountId: string, bounds: PrBrowserBounds | null) => Promise<void>;
+    /**
+     * Place the view, or hide it with `null`. Hiding with `snapshot` first
+     * captures the page as shown and resolves to its data URL (null when the
+     * view wasn't visible or the capture failed), so a popup can stand it in.
+     */
+    layout: (sessionId: string, mountId: string, bounds: PrBrowserBounds | null, snapshot?: boolean) => Promise<string | null>;
     command: (sessionId: string, command: PrBrowserCommand) => Promise<PrBrowserState>;
     destroy: (sessionId: string) => Promise<void>;
     onState: (cb: (state: PrBrowserState) => void) => () => void;

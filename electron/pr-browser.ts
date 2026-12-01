@@ -131,6 +131,17 @@ function setBounds(entry: BrowserEntry, bounds: PrBrowserBounds | null) {
   entry.view.setVisible(width > 0 && height > 0);
 }
 
+/** JPEG data URL of the page as shown, so the renderer can stand it in while the view is hidden. */
+async function captureVisible(entry: BrowserEntry): Promise<string | null> {
+  if (!entry.view.getVisible() || entry.view.webContents.isDestroyed()) return null;
+  try {
+    const image = await entry.view.webContents.capturePage();
+    return image.isEmpty() ? null : `data:image/jpeg;base64,${image.toJPEG(85).toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 function createBrowser(host: BrowserWindow, sessionId: string, mountId: string, url: string): BrowserEntry {
   const view = new WebContentsView({ webPreferences: browserPreferences });
   view.setVisible(false);
@@ -202,11 +213,14 @@ export function registerPrBrowserHandlers() {
     setBounds(entry, bounds);
     return state(entry);
   });
-  safeHandle(IPC.prBrowserLayout, (event, sessionId: unknown, mountId: unknown, bounds: unknown) => {
+  safeHandle(IPC.prBrowserLayout, async (event, sessionId: unknown, mountId: unknown, bounds: unknown, snapshot: unknown) => {
     validId(sessionId); validId(mountId);
     if (bounds !== null && !validPrBrowserBounds(bounds)) throw new Error("Invalid browser bounds");
     const entry = browsers.get(owner(event).id)?.get(sessionId);
-    if (entry?.mountId === mountId) setBounds(entry, bounds as PrBrowserBounds | null);
+    if (entry?.mountId !== mountId) return null;
+    const image = bounds === null && snapshot === true ? await captureVisible(entry) : null;
+    if (entry.mountId === mountId) setBounds(entry, bounds as PrBrowserBounds | null);
+    return image;
   });
   safeHandle(IPC.prBrowserCommand, async (event, sessionId: unknown, command: PrBrowserCommand) => {
     validId(sessionId);
