@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -37,6 +38,8 @@ export default defineConfig({
     tanstackStart({
       srcDirectory: "src",
     }),
+    // TanStack Start's dev client entry needs the React Refresh runtime.
+    viteReact(),
   ],
   optimizeDeps: {
     exclude: ["better-sqlite3", "node-pty", "web-tree-sitter"],
