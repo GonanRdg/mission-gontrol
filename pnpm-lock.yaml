@@ -12,7 +12,7 @@ overrides:
   shell-quote: '>=1.11.0'
   tmp: '>=0.2.7'
   undici: '>=8.12.2 <9'
-  ws: '>=8.21.0'
+  ws: 8.23.0
   form-data: '>=4.0.6'
   vite: 8.1.7
   axios@<1.20.0: '>=1.20.0 <2'
@@ -212,8 +212,8 @@ importers:
         specifier: 0.26.10
         version: 0.26.10
       ws:
-        specifier: '>=8.21.0'
-        version: 8.21.0
+        specifier: 8.23.0
+        version: 8.23.0
       yaml:
         specifier: 2.9.0
         version: 2.9.0
@@ -4831,8 +4831,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4913,7 +4913,7 @@ snapshots:
     dependencies:
       ignore: 7.0.5
       node-pty: 1.1.0
-      ws: 8.21.0
+      ws: 8.23.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -9249,7 +9249,7 @@ snapshots:
       devtools-protocol: 0.0.1704951
       typed-query-selector: 2.12.4
       webdriver-bidi-protocol: 1.0.1
-      ws: 8.21.0
+      ws: 8.23.0
     transitivePeerDependencies:
       - bufferutil
       - proxy-agent
@@ -10229,7 +10229,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.21.0: {}
+  ws@8.23.0: {}
 
   xmlbuilder2@4.0.3:
     dependencies:
