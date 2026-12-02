@@ -24,7 +24,9 @@ env:
 jobs:
   bump-and-tag:
     name: Patch bump + tag
+    # Forks release locally (docs/agents/release.md); only upstream auto-tags.
     if: >-
+      github.repository == 'AgentSystemLabs/mission-control' &&
       github.event.head_commit != null &&
       !startsWith(github.event.head_commit.message, 'chore(release): v') &&
       !contains(github.event.head_commit.message, '[skip release]')

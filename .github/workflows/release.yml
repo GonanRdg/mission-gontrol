@@ -24,6 +24,9 @@ env:
 jobs:
   resolve:
     name: Resolve ref + notes
+    # Forks lack the signing and academy secrets; skipping here skips every
+    # dependent job (docs/agents/release.md).
+    if: github.repository == 'AgentSystemLabs/mission-control'
     runs-on: ubuntu-24.04
     outputs:
       ref: ${{ steps.ref.outputs.ref }}
