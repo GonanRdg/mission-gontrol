@@ -41,6 +41,11 @@ export function showSessionFinishOsNotification(
       onClick();
       notification.close();
     });
+    // Electron 42+ posts through UNUserNotificationCenter on macOS, which reports
+    // failures (e.g. a rejected code signature) asynchronously instead of throwing.
+    notification.on("failed", (_event, error) => {
+      console.warn(`[notification] native notification failed: ${error}`);
+    });
     notification.show();
     return { ok: true };
   } catch (error) {
