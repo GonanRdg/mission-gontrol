@@ -179,20 +179,6 @@ const electronAPI = {
     onState: (cb: (state: PrBrowserState) => void) => subscribe(IPC.prBrowserState, cb),
     onIntent: (cb: (intent: PrBrowserIntent) => void) => subscribe(IPC.prBrowserIntent, cb),
   },
-  voice: {
-    /** Whether the bundled whisper model is installed on this platform. */
-    available: (): Promise<boolean> => ipcRenderer.invoke(IPC.voiceAvailable),
-    /** Load the model ahead of the first command so push-to-talk feels instant. */
-    prewarm: (): Promise<boolean> => ipcRenderer.invoke(IPC.voicePrewarm),
-    /** Transcribe a 16 kHz mono 16-bit WAV buffer offline via whisper.cpp.
-     *  `prompt` biases the decoder toward expected words (e.g. project names). */
-    transcribe: (
-      wav: ArrayBuffer,
-      prompt?: string,
-    ): Promise<
-      { ok: true; text: string } | { ok: false; error: string; code?: "unavailable" }
-    > => ipcRenderer.invoke(IPC.voiceTranscribe, wav, prompt),
-  },
   sandbox: {
     // Phase 2: lifecycle is per-sandbox (sandboxId; falls back to the active scope).
     getState: (sandboxId?: string): Promise<SandboxStateBridge> =>
@@ -352,19 +338,6 @@ const electronAPI = {
       ipcRenderer.invoke(IPC.terminalSaveClipboardImage),
     copyToClipboard: (path: string): Promise<{ ok: true } | { error: string }> =>
       ipcRenderer.invoke(IPC.terminalCopyImageToClipboard, path),
-    delete: (path: string): Promise<{ ok: true } | { error: string }> =>
-      ipcRenderer.invoke(IPC.terminalDeleteImage, path),
-  },
-  screenshot: {
-    captureRegion: (): Promise<
-      | { path: string; previewDataUrl: string }
-      | { cancelled: true }
-      | { error: string }
-    > => ipcRenderer.invoke(IPC.screenshotCaptureRegion),
-    readImage: (
-      path: string,
-    ): Promise<{ dataUrl: string } | { error: string }> =>
-      ipcRenderer.invoke(IPC.screenshotReadImage, path),
   },
   pickImage: (): Promise<
     | { sourcePath: string; extension: string; previewDataUrl: string }

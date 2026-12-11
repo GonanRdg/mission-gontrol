@@ -12,7 +12,6 @@ export const SETTINGS_PANEL_IDS = [
   "interface",
   "theme",
   "pet",
-  "voice",
   "keybindings",
   "terms",
 ] as const;
@@ -30,6 +29,7 @@ const LEGACY_PANEL_ALIASES: Record<string, SettingsPanelId> = {
   sandbox: "general",
   memory: "general",
   recall: "general",
+  voice: "general",
 };
 
 export function normalizeSettingsPanelId(raw: string | null | undefined): SettingsPanelId | null {

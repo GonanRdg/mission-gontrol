@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { getElectron } from "~/lib/electron";
-import { playScreenshotDrop } from "~/lib/screenshot-sound";
 import {
   TERMINAL_DROP_MAX_FILES,
   resolveTerminalDropPath,
@@ -9,12 +8,7 @@ import { useTerminalActions } from "~/lib/terminal-store";
 
 export type DropzoneRect = { x: number; y: number; w: number; h: number };
 
-/**
- * Accent highlight + "Drop to attach" pill over the session host under a drag.
- * Shared by the screenshot cards' pointer-drags (stack + history strip) and the
- * native file drag from outside the app, so every drag-to-attach flow reads
- * identically.
- */
+/** Accent highlight + "Drop to attach" pill over the session host under a file drag. */
 export function SessionDropzoneHighlight({ rect }: { rect: DropzoneRect }) {
   return (
     <div
@@ -66,17 +60,16 @@ function isFileDrag(e: DragEvent): boolean {
 }
 
 /**
- * Native-drag counterpart of the screenshot cards' drop flow: while a file
- * dragged from outside the app (Finder, a browser, …) hovers a session host —
- * grid cell, single-view terminal panel, or the focus-view terminal — show the
- * same dropzone highlight the screenshot drags show, and accept the drop
- * anywhere on that host.
+ * While a file dragged from outside the app (Finder, a browser, …) hovers a
+ * session host — grid cell, single-view terminal panel, or the focus-view
+ * terminal — show the dropzone highlight and accept the drop anywhere on that
+ * host.
  *
  * The terminal panes already accept drops over their xterm surface
  * (wireTerminalFileDrop, plain path-paste); those drops arrive here already
  * defaultPrevented and are left alone. Drops on the rest of the host (header,
- * chrome) attach via attachImageToSession — the same path screenshot drops
- * take, so images land as clipboard pastes and the session activates. Mounted
+ * chrome) attach via attachImageToSession, so images land as clipboard pastes
+ * and the session activates. Mounted
  * once in the Shell; listeners are window-level and idle until a file drag
  * actually hovers a session.
  */
@@ -124,16 +117,13 @@ export function SessionFileDropZone() {
       const files = Array.from(e.dataTransfer?.files ?? []).slice(0, TERMINAL_DROP_MAX_FILES);
       if (!files.length) return;
       void (async () => {
-        let attached = false;
         // Sequential: image attaches paste through the clipboard, so parallel
         // attaches would race each other's clipboard contents.
         for (const file of files) {
           const path = await resolveTerminalDropPath(electron, file);
           if (!path) continue;
           await attachImageToSession(taskId, path);
-          attached = true;
         }
-        if (attached) playScreenshotDrop();
       })();
     };
 

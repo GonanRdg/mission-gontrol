@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   setPendingInitialInput,
   takePendingInitialInput,
-} from "~/lib/voice-session-prompts";
+} from "~/lib/session-initial-input";
 
 describe("pending initial input", () => {
   it("submits by default", () => {

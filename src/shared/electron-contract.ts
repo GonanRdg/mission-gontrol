@@ -97,7 +97,7 @@ export type AgentPtySpawnOptions = BasePtySpawnOptions & {
   agent: PtySpawnAgent;
   dangerouslySkipPermissions?: boolean;
   shell?: never;
-  /** Starting prompt written to the agent's stdin once its TUI is ready (voice control). */
+  /** Starting prompt written to the agent's stdin once its TUI is ready (git handoff). */
   initialInput?: string;
   /** Default true. False types `initialInput` without submitting it. */
   submitInitialInput?: boolean;
@@ -283,15 +283,6 @@ export type TerminalImageSaveInput = {
 
 export type TerminalImageSaveResult = { path: string } | { error: string };
 
-export type ScreenshotCaptureResult =
-  | { path: string; previewDataUrl: string }
-  | { cancelled: true }
-  | { error: string };
-
-export type VoiceTranscribeResult =
-  | { ok: true; text: string }
-  | { ok: false; error: string; code?: "unavailable" };
-
 export type FocusModeStateBridge = {
   active: boolean;
   taskId: string | null;
@@ -327,12 +318,6 @@ export type ElectronBridge = {
     getToken: () => Promise<string>;
     regenerateToken: () => Promise<string>;
   };
-  voice: {
-    available: () => Promise<boolean>;
-    prewarm: () => Promise<boolean>;
-    /** `prompt` biases the decoder toward expected words (e.g. project names). */
-    transcribe: (wav: ArrayBuffer, prompt?: string) => Promise<VoiceTranscribeResult>;
-  };
   getPathForFile: (file: File) => string;
   browseFolder: () => Promise<string | null>;
   /** In-app folder browser: subdirectories of `dir` (null → home). */
@@ -355,14 +340,6 @@ export type ElectronBridge = {
     saveClipboard: () => Promise<TerminalImageSaveResult | null>;
     /** Put a saved terminal image on the OS clipboard for a Ctrl+V image paste. */
     copyToClipboard: (path: string) => Promise<{ ok: true } | { error: string }>;
-    /** Hard-delete a saved terminal image from disk (used by screenshot history). */
-    delete: (path: string) => Promise<{ ok: true } | { error: string }>;
-  };
-  screenshot: {
-    /** Native macOS region capture; resolves once the user finishes or cancels the selection. */
-    captureRegion: () => Promise<ScreenshotCaptureResult>;
-    /** Read a saved screenshot back as a full-resolution data URL for the annotation editor. */
-    readImage: (path: string) => Promise<{ dataUrl: string } | { error: string }>;
   };
   prBrowser: {
     show: (sessionId: string, mountId: string, url: string, bounds: PrBrowserBounds) => Promise<PrBrowserState>;

@@ -6,7 +6,7 @@
 
 export type PendingInitialInput = {
   text: string;
-  /** False leaves the prompt typed but unsent (git handoff); voice submits. */
+  /** False leaves the prompt typed but unsent (git handoff). */
   submit: boolean;
 };
 

@@ -9,6 +9,8 @@
  *   session's row actions stay in the tab order), `data-selected="true"` on the
  *   open session; the zone carries `data-project-id` and `data-ready` once the
  *   task list has loaded.
+ * - Each list's filter box carries `data-list-filter="<zone>"`; it counts as
+ *   part of its zone even where it sits outside the zone root.
  */
 export type FocusZone = "rail" | "sessions";
 
@@ -164,10 +166,11 @@ type ZoneKeyEvent = {
 /**
  * Key handler for the session list zone root. Acts only while a session's open
  * button has focus: Up/Down/Home/End move focus across every section in visual
- * order (nothing opens), Left returns to the rail. Enter and Space stay the
+ * order (nothing opens). Enter and Space stay the
  * button's native click, which opens the session and focuses its terminal.
  */
 export function handleSessionListKeyDown(e: ZoneKeyEvent): void {
+  // Left/Right stay inside the list: panels change with the nav.focus* chords.
   if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   const zone = e.currentTarget;
   const from = e.target;
@@ -178,10 +181,66 @@ export function handleSessionListKeyDown(e: ZoneKeyEvent): void {
     const items = Array.from(zone.querySelectorAll<HTMLElement>("[data-session-open]"));
     const next = nextRovingIndex(items.indexOf(from), items.length, e.key);
     if (next != null) items[next]!.focus();
-  } else if (e.key === "ArrowLeft") {
-    e.preventDefault();
-    focusRail();
   }
+}
+
+/** The zone holding `el`: its root, or a filter box tagged for it. */
+export function zoneOf(el: Element | null): FocusZone | null {
+  const holder = el?.closest<HTMLElement>("[data-focus-zone], [data-list-filter]");
+  const zone = holder?.dataset.focusZone ?? holder?.dataset.listFilter;
+  return zone === "rail" || zone === "sessions" ? zone : null;
+}
+
+export type PanelMove = "projects" | "sessions" | "terminal" | "back";
+
+/**
+ * Where a panel chord sends focus. "back" returns from anywhere outside the
+ * lists (the terminal, mostly) to the list focus last rested in; inside a
+ * list it stays put, since that list is already where it would land.
+ */
+export function panelTarget(
+  move: PanelMove,
+  currentZone: FocusZone | null,
+  lastZone: FocusZone,
+): "rail" | "sessions" | "terminal" | null {
+  if (move === "projects") return "rail";
+  if (move === "sessions") return "sessions";
+  if (move === "terminal") return "terminal";
+  return currentZone ? null : lastZone;
+}
+
+let lastListZone: FocusZone = "sessions";
+
+/** Remembers the last list keyboard focus was in, for the "back" chord. */
+export function trackListZoneFocus(): () => void {
+  const onFocusIn = (e: FocusEvent) => {
+    const zone = zoneOf(e.target instanceof Element ? e.target : null);
+    if (zone) lastListZone = zone;
+  };
+  document.addEventListener("focusin", onFocusIn, true);
+  return () => document.removeEventListener("focusin", onFocusIn, true);
+}
+
+/** Focuses the docked session terminal. False when no session is open. */
+export function focusSessionTerminal(): boolean {
+  const textarea = document.querySelector<HTMLTextAreaElement>(
+    "[data-session-terminal-panel] .xterm-helper-textarea",
+  );
+  if (!textarea) return false;
+  textarea.focus();
+  return document.activeElement === textarea;
+}
+
+/**
+ * Runs a panel chord: moves focus to the rail, the session list or the open
+ * session's terminal. Returns where focus went, or null when it stayed put.
+ */
+export function focusPanel(move: PanelMove): "rail" | "sessions" | "terminal" | null {
+  const target = panelTarget(move, zoneOf(document.activeElement), lastListZone);
+  if (target === "rail") return focusRail() ? "rail" : null;
+  if (target === "sessions") return focusSessionList() ? "sessions" : null;
+  if (target === "terminal") return focusSessionTerminal() ? "terminal" : null;
+  return null;
 }
 
 /**

@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Btn } from "~/components/ui/Btn";
 import { CardFrame } from "~/components/ui/CardFrame";
+import { ListFilterInput } from "~/components/ui/ListFilterInput";
+import { isTypeToFilterKey, matchesListFilter } from "~/lib/list-filter";
 import { DropdownMenuItem, DropdownMenuSeparator } from "~/components/ui/DropdownMenuItem";
 import { Icon } from "~/components/ui/Icon";
 import { GridViewToggleIcon } from "~/components/ui/GridViewToggleIcon";
@@ -13,9 +15,7 @@ import { Z_INDEX } from "~/lib/z-index";
 import { openExternal } from "~/lib/open-external";
 import { ProjectIcon } from "~/components/ui/ProjectIcon";
 import { EmptyState } from "~/components/ui/EmptyState";
-import { TaskColumn } from "~/components/views/TaskColumn";
 import { SessionsTable, type SessionSection } from "~/components/views/SessionsTable";
-import { SessionListViewToggle } from "~/components/views/SessionListViewToggle";
 import { NewAgentDialog } from "~/components/views/NewAgentDialog";
 import {
   CodexHooksNoticeDialog,
@@ -58,12 +58,6 @@ import { isEditableTarget, useHotkey } from "~/lib/use-hotkey";
 import { usePaletteCommands } from "~/lib/command-palette";
 import { ApiError, api, type AppSettings } from "~/lib/api";
 import { getElectron } from "~/lib/electron";
-import {
-  screenshotCaptureErrorMessage,
-  screenshotFromResult,
-  screenshotSupported as isScreenshotSupported,
-} from "~/lib/screenshot";
-import { playScreenshotCapture } from "~/lib/screenshot-sound";
 import { isDockerSandboxRuntime } from "~/lib/sandbox-runtime";
 import { newSessionId } from "~/lib/claude-command";
 import { TITLE_WAITING } from "~/lib/task-sentinels";
@@ -94,26 +88,14 @@ import {
 import { useServerEvents } from "~/lib/use-events";
 import { useDebouncedCallback } from "~/lib/use-debounced-callback";
 import { applyQuestionServerEvent } from "~/lib/agent-question-store";
-import { setPendingInitialInput, takePendingInitialInput } from "~/lib/voice-session-prompts";
+import { setPendingInitialInput, takePendingInitialInput } from "~/lib/session-initial-input";
 import {
   clearPendingSessionModel,
   peekPendingSessionModel,
   setPendingSessionModel,
 } from "~/lib/session-model-overrides";
 import type { AiModelId } from "~/shared/ai-runtime-defaults";
-import {
-  VOICE_NEW_AGENT_EVENT,
-  VOICE_OPEN_BROWSER_EVENT,
-  VOICE_OPEN_DIFF_EVENT,
-  VOICE_REMEMBER_EVENT,
-  VOICE_RUN_PROJECT_EVENT,
-  VOICE_RUN_SCRIPT_EVENT,
-  type VoiceNewAgentDetail,
-  type VoiceRememberDetail,
-  type VoiceRunScriptDetail,
-  dispatchVoiceShip,
-} from "~/lib/voice-events";
-import { MEMORY_TITLE_MAX } from "~/shared/project-memory";
+import { dispatchShip } from "~/lib/ship-event";
 import { useTerminals } from "~/lib/terminal-store";
 import { useUserTerminals } from "~/lib/user-terminal-store";
 import {
@@ -123,7 +105,6 @@ import {
 } from "~/lib/task-display-order";
 import {
   DEFAULT_BRANCH,
-  type TaskAgent,
   parseLaunchCommands,
   parseCustomScripts,
   serializeCustomScripts,
@@ -189,14 +170,10 @@ import { LOCAL_SCOPE_ID, normalizeScopeId } from "~/shared/sandbox";
 import { scopeKeyForProject } from "~/lib/scoped-project";
 import {
   readCachedSelectedWorktreeByProject,
-  readCachedSessionListLayout,
   writeCachedSelectedWorktreeByProject,
-  writeCachedSessionListLayout,
 } from "~/lib/ui-preference-cache";
 import {
   selectedWorktreeMapsEqual,
-  DEFAULT_SESSION_LIST_LAYOUT,
-  type SessionListLayout,
   type SelectedWorktreeByProject,
 } from "~/shared/ui-preferences";
 import {
@@ -598,19 +575,19 @@ function ProjectPage() {
   const [showEdit, setShowEdit] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [sessionView, setSessionView] = useState<SessionView>("active");
-  const [sessionListLayout, setSessionListLayout] = useState<SessionListLayout>(
-    () => readCachedSessionListLayout() ?? DEFAULT_SESSION_LIST_LAYOUT,
-  );
-  const changeSessionListLayout = (layout: SessionListLayout) => {
-    setSessionListLayout(layout);
-    writeCachedSessionListLayout(layout);
-  };
   const showArchived = sessionView === "archived";
   const showPinned = sessionView === "pinned";
   const [pinningTaskIds, setPinningTaskIds] = useState<Set<string>>(() => new Set());
   // Session the keyboard last rested on in the list (its roving tab stop).
   const [sessionFocusId, setSessionFocusId] = useState<string | null>(null);
   const sessionListFocusedRef = useRef<Element | null>(null);
+  // Filter box above the list; each project starts unfiltered.
+  const [sessionFilter, setSessionFilter] = useState("");
+  const sessionFilterRef = useRef<HTMLInputElement | null>(null);
+  const sessionListRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    setSessionFilter("");
+  }, [id]);
   // Pin/archive from the keyboard re-mounts or drops the focused row; keep
   // focus in the list instead of losing it to the body.
   useEffect(() => {
@@ -776,26 +753,6 @@ function ProjectPage() {
   const terminals = useTerminals();
   const gridViewActive = terminals.gridView;
 
-  // Native screenshot capture is macOS-only (uses `screencapture -i`) and needs
-  // the Electron bridge, so the toolbar button, capture stack, and history strip
-  // are hidden elsewhere. Gate on the main process's real platform (see
-  // screenshotSupported) rather than the deprecated navigator.platform.
-  const screenshotSupported = useMemo(() => isScreenshotSupported(), []);
-  const addScreenshot = terminals.addScreenshot;
-  const captureScreenshot = useCallback(async () => {
-    const electron = getElectron();
-    if (!electron) return;
-    const result = await electron.screenshot.captureRegion();
-    if ("error" in result) {
-      toast.error(screenshotCaptureErrorMessage(result.error));
-      return;
-    }
-    const shot = screenshotFromResult(result);
-    if (shot) {
-      playScreenshotCapture();
-      addScreenshot({ ...shot, projectId: id });
-    }
-  }, [addScreenshot, id]);
   // Review Changes in grid view docks the diff as a resizable panel beside the
   // live grid (see the split render below) instead of taking over the workspace,
   // so the sessions stay visible while you review. gridView state stays on, so
@@ -1495,7 +1452,7 @@ function ProjectPage() {
       const tasksKey = queryKeys.tasks(project.id, selectedWorktreeId, activeRuntimeScopeId);
       void queryClient.cancelQueries({ queryKey: tasksKey });
 
-      // A voice-seeded prompt can't ride a pre-spawned warm slot (it was launched
+      // A seeded prompt can't ride a pre-spawned warm slot (it was launched
       // before we knew the prompt), so fall back to the cold path when set.
       const warmSlot = (await isDockerSandboxRuntime()) || opts?.initialInput
         ? null
@@ -1642,7 +1599,7 @@ function ProjectPage() {
             setShowCodexHooksNotice(true);
           }
         } catch (e: unknown) {
-          // The session never spawned — discard any voice prompt / model staged for it.
+          // The session never spawned — discard any prompt / model staged for it.
           takePendingInitialInput(optimisticTask.id);
           clearPendingSessionModel(optimisticTask.id);
           removeOptimisticTask(
@@ -1820,131 +1777,6 @@ function ProjectPage() {
     },
   );
 
-  // Start an agent session seeded with a spoken task (voice control). When the
-  // user didn't name a harness, use Settings -> Defaults.
-  const startVoiceAgent = useCallback(
-    (prompt: string, agent?: TaskAgent) => {
-      if (!project || !projectPathReady) return;
-      // Voice-seeded prompts only flow through the local cold-spawn path; remote
-      // sandbox sessions spawn via remotePty (no initialInput) and would drop it.
-      if (activeRuntimeScopeId !== LOCAL_SCOPE_ID) {
-        toast.error("Voice agents aren't supported in sandbox sessions yet.");
-        return;
-      }
-      const payload = defaultSessionPayload(project, settings?.agentSessionDefaults, agent ?? settings?.defaultAgent ?? "claude-code");
-      // Drop the new session beside the active one and focus it, like Clone.
-      const anchor = anchorSessionId();
-      if (anchor) terminals.requestCloneInsertAfter(anchor);
-      void createSession(
-        { ...payload, bareSession: false },
-        { initialInput: prompt, focusOnCreate: true },
-      );
-    },
-    [
-      project,
-      projectPathReady,
-      activeRuntimeScopeId,
-      createSession,
-      settings?.defaultAgent,
-      settings?.agentSessionDefaults,
-      anchorSessionId,
-      terminals,
-    ],
-  );
-
-
-
-
-  // Command bus: VoiceController (mounted at root) dispatches these for the
-  // active project route to perform. Mirrors the project.runToggle hotkey.
-  useEffect(() => {
-    const onRun = () => {
-      if (
-        showNewAgent ||
-        showEdit ||
-        confirmRemove ||
-        projectPathIssue ||
-        projectPathCheck.state === "error"
-      ) {
-        return;
-      }
-      if (hasRunningLaunch) {
-        if (!stopping) void stopLaunch();
-      } else if (!launching) {
-        void runLaunch();
-      }
-    };
-    const onNewAgent = (e: Event) => {
-      const detail = (e as CustomEvent<VoiceNewAgentDetail>).detail;
-      startVoiceAgent(detail?.prompt ?? "", detail?.agent);
-    };
-    const onOpenBrowser = () => {
-      if (!project?.launchUrl) {
-        toast.error("No launch URL configured for this project.");
-        return;
-      }
-      void openExternal(project.launchUrl);
-    };
-    const onRunScript = (e: Event) => {
-      const detail = (e as CustomEvent<VoiceRunScriptDetail>).detail;
-      const script = customScripts.find((s) => s.id === detail?.scriptId);
-      if (script) runScript(script);
-    };
-    const onOpenDiff = () => {
-      if (projectPathReady) setDiffViewOpen(true);
-    };
-    const onRemember = (e: Event) => {
-      if (!RECALL_AVAILABLE) return;
-      const text = (e as CustomEvent<VoiceRememberDetail>).detail?.text?.trim();
-      if (!text) return;
-      // A spoken fact is a user-confirmed discovery. Long dictations overflow the
-      // title, so clamp to its limit — the whole utterance still reads as one line.
-      const title = text.slice(0, MEMORY_TITLE_MAX);
-      void api
-        .createMemory(id, { type: "discovery", title, source: "voice", confidence: "confirmed" })
-        .then(() => {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.projectMemory(id) });
-          toast.success(`Remembered: “${title}”`);
-        })
-        .catch((err) =>
-          toast.error(err instanceof Error ? err.message : "Could not save that memory"),
-        );
-    };
-    window.addEventListener(VOICE_RUN_PROJECT_EVENT, onRun);
-    window.addEventListener(VOICE_NEW_AGENT_EVENT, onNewAgent as EventListener);
-    window.addEventListener(VOICE_OPEN_BROWSER_EVENT, onOpenBrowser);
-    window.addEventListener(VOICE_RUN_SCRIPT_EVENT, onRunScript as EventListener);
-    window.addEventListener(VOICE_OPEN_DIFF_EVENT, onOpenDiff);
-    window.addEventListener(VOICE_REMEMBER_EVENT, onRemember as EventListener);
-    return () => {
-      window.removeEventListener(VOICE_RUN_PROJECT_EVENT, onRun);
-      window.removeEventListener(VOICE_NEW_AGENT_EVENT, onNewAgent as EventListener);
-      window.removeEventListener(VOICE_OPEN_BROWSER_EVENT, onOpenBrowser);
-      window.removeEventListener(VOICE_RUN_SCRIPT_EVENT, onRunScript as EventListener);
-      window.removeEventListener(VOICE_OPEN_DIFF_EVENT, onOpenDiff);
-      window.removeEventListener(VOICE_REMEMBER_EVENT, onRemember as EventListener);
-    };
-  }, [
-    showNewAgent,
-    showEdit,
-    confirmRemove,
-    projectPathIssue,
-    projectPathCheck.state,
-    hasRunningLaunch,
-    stopping,
-    launching,
-    stopLaunch,
-    runLaunch,
-    startVoiceAgent,
-    project,
-    customScripts,
-    runScript,
-    projectPathReady,
-    setDiffViewOpen,
-    id,
-    queryClient,
-  ]);
-
   const anyBlockingDialogOpen =
     showNewAgent ||
     showEdit ||
@@ -2068,10 +1900,6 @@ function ProjectPage() {
   useHotkey("session.cycleNext", () => cycleSession(-1), { capture: true });
   useHotkey("session.cyclePrev", () => cycleSession(1), { capture: true });
   useHotkey("session.clone", () => duplicateActiveSession(), { capture: true });
-  useHotkey("screenshot.capture", () => void captureScreenshot(), {
-    capture: true,
-    enabled: screenshotSupported,
-  });
   useHotkey(
     "session.newRow",
     () => {
@@ -2109,12 +1937,12 @@ function ProjectPage() {
   // Commit & Push. Capture phase mirrors git.diff so a focused session terminal
   // can't swallow the chord first. Dispatching the ship event (rather than
   // calling git here) keeps one implementation in GitRemoteActions, shared with
-  // voice control and the menu item.
+  // the menu item.
   useHotkey(
     "project.ship",
     () => {
       if (anyBlockingDialogOpen || !projectPathReady) return;
-      dispatchVoiceShip();
+      dispatchShip();
     },
     { capture: true },
   );
@@ -2885,41 +2713,45 @@ function ProjectPage() {
     </HeaderActions>
   );
 
+  // The filter narrows every section, so section actions (Archive all) only
+  // ever touch the sessions on screen.
+  const shownTasks = (list: Task[]) =>
+    sessionFilter.trim() ? list.filter((task) => matchesListFilter(sessionFilter, task.title)) : list;
   const sessionSections: SessionSection[] = [];
-  if (pinnedListTasks.length > 0) {
+  const shownPinned = shownTasks(pinnedListTasks);
+  if (shownPinned.length > 0) {
     sessionSections.push({
       id: "pinned",
       title: "Pinned",
       color: "var(--accent)",
-      tasks: pinnedListTasks,
+      tasks: shownPinned,
     });
   }
   for (const status of STATUS_DISPLAY_ORDER) {
-    if (tasksByStatus[status].length === 0) continue;
+    const shownStatusTasks = shownTasks(tasksByStatus[status]);
+    if (shownStatusTasks.length === 0) continue;
     const canArchiveGroup = !showArchived && (status === "finished" || status === "disconnected");
     sessionSections.push({
       id: status,
       title: showArchived ? "Archived" : STATUS_META[status].label,
       color: STATUS_META[status].color,
-      tasks: tasksByStatus[status],
+      tasks: shownStatusTasks,
       headerAction: showArchived ? (
         <Btn
           variant="ghost"
           icon="list"
           onClick={() => setSessionView("active")}
           title="Back to active sessions"
-        >
-          View active
-        </Btn>
+          aria-label="Back to active sessions"
+        />
       ) : canArchiveGroup ? (
         <Btn
           variant="ghost"
           icon="archive"
-          onClick={() => archiveTasks(tasksByStatus[status])}
+          onClick={() => archiveTasks(shownStatusTasks)}
           title={`Archive all ${status} sessions`}
-        >
-          Archive all
-        </Btn>
+          aria-label={`Archive all ${status} sessions`}
+        />
       ) : undefined,
     });
   }
@@ -2961,7 +2793,8 @@ function ProjectPage() {
         style={{
           flex: 1,
           minHeight: 0,
-          overflow: showGrid ? "hidden" : "auto",
+          // Only the session rows scroll: the header stays put above them.
+          overflow: "hidden",
           padding: 0,
           display: "flex",
           flexDirection: "column",
@@ -2973,14 +2806,13 @@ function ProjectPage() {
         className="mc-project-frame"
         style={{
           width: "100%",
-          minHeight: showGrid ? 0 : "100%",
-          flex: showGrid ? 1 : undefined,
-          flexShrink: showGrid ? undefined : 0,
+          minHeight: 0,
+          flex: 1,
           boxSizing: "border-box",
           padding: 8,
-          display: showGrid ? "flex" : undefined,
-          flexDirection: showGrid ? "column" : undefined,
-          overflow: showGrid ? "hidden" : undefined,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
         }}
       >
         <div
@@ -3025,7 +2857,8 @@ function ProjectPage() {
                 flexShrink: 0,
               }}
             >
-              <ProjectIcon project={project} size={28} />
+              <ProjectIcon project={project} size={showGrid ? 28 : 22} />
+              {showGrid && (
               <span
                 style={{
                   fontFamily: "var(--mono)",
@@ -3041,6 +2874,7 @@ function ProjectPage() {
               >
                 {project.name}
               </span>
+              )}
               <Icon
                 name="chevron-down"
                 size={14}
@@ -3265,7 +3099,8 @@ function ProjectPage() {
             )}
           </div>
           {(() => {
-            if (!(settings?.showProjectHeaderGroup ?? true)) return null;
+            // The list view sits under the rail, which already shows the group.
+            if (!showGrid || !(settings?.showProjectHeaderGroup ?? true)) return null;
             const projectGroup = project.groupId
               ? groups.find((g) => g.id === project.groupId)
               : undefined;
@@ -3346,27 +3181,10 @@ function ProjectPage() {
               minWidth: 0,
             }}
           >
-            {screenshotSupported && headerButtons.screenshot && (
-              <HotkeyTooltip
-                action="screenshot.capture"
-                label="Screenshot"
-              >
-                <Btn
-                  variant="ghost"
-                  icon="camera"
-                  onClick={captureScreenshot}
-                  onContextMenu={hideElementContextMenu("header-button:screenshot")}
-                  aria-label="Capture a screenshot"
-                  style={{ width: 32, minWidth: 32, paddingInline: 0 }}
-                />
-              </HotkeyTooltip>
-            )}
             {headerActions}
-            {!showGrid && (
-              <SessionListViewToggle layout={sessionListLayout} onChange={changeSessionListLayout} />
-            )}
             {headerButtons.gridView && gridViewToggle}
-            {headerButtons.fileFinder && (
+            {/* Narrow list view: Find file stays in the project menu and on its hotkey. */}
+            {headerButtons.fileFinder && showGrid && (
               // Hide sits on an outer wrapper, not the button: it disables when
               // the project folder is missing, and disabled buttons never fire
               // contextmenu. Wrapping outside the tooltip keeps the Btn as the
@@ -3420,6 +3238,7 @@ function ProjectPage() {
                 onPrimary={onNewAgentPrimary}
                 onNewRow={showGrid ? onNewRowPrimary : undefined}
                 disabled={!projectPathReady}
+                compact
                 onConfigure={() => {
                   if (projectPathReady) setShowNewAgent(true);
                 }}
@@ -3468,11 +3287,44 @@ function ProjectPage() {
           </div>
         )}
 
+        {(visibleTasks.length > 0 || sessionFilter) && (
+          <div style={{ padding: "0 0 8px" }}>
+            <ListFilterInput
+              ref={sessionFilterRef}
+              zone="sessions"
+              value={sessionFilter}
+              placeholder="Filter sessions"
+              onChange={setSessionFilter}
+              onEnterList={() => {
+                const first = sessionListRef.current?.querySelector<HTMLElement>("[data-session-open]");
+                first?.focus();
+                return !!first;
+              }}
+              onOpenFirst={() => {
+                const first = sessionListRef.current?.querySelector<HTMLElement>("[data-session-open]");
+                if (!first) return;
+                setSessionFilter("");
+                first.click();
+              }}
+            />
+          </div>
+        )}
         <div
+          ref={sessionListRef}
           className="mc-session-list"
           data-focus-zone="sessions"
           data-project-id={id}
-          onKeyDown={handleSessionListKeyDown}
+          onKeyDown={(e) => {
+            // Typing on a row starts filtering; "/" just opens the box.
+            const onRow = (e.target as HTMLElement).hasAttribute("data-session-open");
+            if (onRow && (isTypeToFilterKey(e) || e.key === "/")) {
+              e.preventDefault();
+              if (e.key !== "/") setSessionFilter((current) => current + e.key);
+              sessionFilterRef.current?.focus();
+              return;
+            }
+            handleSessionListKeyDown(e);
+          }}
           onFocus={(e) => {
             sessionListFocusedRef.current = e.target;
             const taskId = (e.target as HTMLElement).closest<HTMLElement>("[data-session-open]")
@@ -3493,8 +3345,11 @@ function ProjectPage() {
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: sessionListLayout === "table" ? 8 : 24,
+            gap: 8,
             boxSizing: "border-box",
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
           }}
         >
           {sandboxProvisioning && activeRuntimeSandbox ? (
@@ -3565,10 +3420,11 @@ function ProjectPage() {
                 </div>
               }
             />
+          ) : sessionSections.length === 0 ? (
+            <div className="mc-list-filter-empty">No matching sessions</div>
           ) : (
             <>
-              {sessionListLayout === "table" ? (
-                <SessionsTable
+              <SessionsTable
                   key={id}
                   sections={sessionSections}
                   activeId={activeId}
@@ -3580,23 +3436,6 @@ function ProjectPage() {
                   onTogglePinned={showArchived ? undefined : stableToggleSessionPinned}
                   pinningTaskIds={showArchived ? undefined : pinningTaskIds}
                 />
-              ) : sessionSections.map((section) => (
-                <TaskColumn
-                  key={`${id}:${section.id}`}
-                  title={section.title}
-                  color={section.color}
-                  tasks={section.tasks}
-                  activeId={activeId}
-                  tabStopId={sessionTabStopId}
-                  onToggle={stableSelectTerminal}
-                  onArchive={showArchived ? undefined : stableArchiveSession}
-                  onRestore={showArchived ? stableRestoreSession : undefined}
-                  onDelete={stableDeleteTask}
-                  onTogglePinned={showArchived ? undefined : stableToggleSessionPinned}
-                  pinningTaskIds={showArchived ? undefined : pinningTaskIds}
-                  headerAction={section.headerAction}
-                />
-              ))}
               {!showArchived && hasArchivedTasks && (
                 <div
                   className="mc-sessions-archived-link"
@@ -3630,7 +3469,7 @@ function ProjectPage() {
         projectPath={selectedWorktreePath || project.path}
         enabled={projectPathReady}
         onClose={closeDiffView}
-        onShip={dispatchVoiceShip}
+        onShip={dispatchShip}
       />
 
       <CodexHooksNoticeDialog

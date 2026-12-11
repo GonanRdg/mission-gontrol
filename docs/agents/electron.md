@@ -21,4 +21,4 @@ Separate tsconfig, compiled by `tsc` to CommonJS in `dist-electron/` (a `package
 - **File writes**: `open-path-policy.ts` marks auto-executing config paths (agent hooks, `.git/hooks`, `package.json`) as protected; `files:write` returns `protected-path` and the renderer retries `files:writeSensitive`, which shows a native confirm (`user-declined` is a normal outcome).
 - **Installers**: `ensure-diagram-skill.ts`, `ensure-recall-skill.ts`, `ensure-recall-mcp.ts`, `agent-hooks.ts` write into the user's agent config; `agent-cli-*.ts` detect and update the CLIs.
 - **Updater**: `update-manager.ts` is disabled in this fork (`updatesDisabled`, no `publish` feed, update UI and release poll removed). It short-circuits on a flag rather than being deleted so upstream stays mergeable; see [release.md](release.md).
-- Misc: `whisper-server.ts` (local push-to-talk), `focus-mode.ts`, `session-finish-notification.ts`, `preview-server.ts`, `shell-env.ts`, `windows-cmd.ts`.
+- Misc: `focus-mode.ts`, `session-finish-notification.ts`, `preview-server.ts`, `shell-env.ts`, `windows-cmd.ts`.

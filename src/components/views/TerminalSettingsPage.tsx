@@ -31,7 +31,6 @@ import {
   TERMINAL_LETTER_SPACINGS,
   TERMINAL_LINE_HEIGHTS,
 } from "~/shared/terminal-appearance";
-import { emptyVoiceCommandAliases } from "~/shared/voice-command-aliases";
 import { normalizeSessionHeaderButtonVisibility } from "~/shared/session-header-buttons";
 import { DEFAULT_HEADER_BUTTON_VISIBILITY } from "~/shared/header-buttons";
 import { DEFAULT_SURFACE_TINT } from "~/shared/surface-tint";
@@ -218,8 +217,6 @@ export function TerminalSettingsPage() {
     pullRequestAgent: settings?.pullRequestAgent ?? "claude-code",
     pullRequestModel: settings?.pullRequestModel ?? null,
     pullRequestPrompt: settings?.pullRequestPrompt ?? DEFAULT_PULL_REQUEST_PROMPT,
-    voiceCommandAliases: settings?.voiceCommandAliases ?? emptyVoiceCommandAliases(),
-    voiceControlEnabled: settings?.voiceControlEnabled ?? true,
     questionOverlayEnabled: settings?.questionOverlayEnabled ?? true,
     claudeUsageLimitsEnabled: settings?.claudeUsageLimitsEnabled ?? false,
     claudeUsageLimitsShowSession: settings?.claudeUsageLimitsShowSession ?? true,

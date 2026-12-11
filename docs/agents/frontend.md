@@ -12,7 +12,7 @@ Five file routes: `__root.tsx` (chrome, overlays, panels — `activePanel` state
 
 ## State
 
-No Redux/Zustand. Module-level stores + React Context providers in `src/lib/`, read with `useSyncExternalStore`: `terminal-store.tsx` (agent sessions), `user-terminal-store.tsx` (shell terminals), `scratch-pad-store`, `agent-question-store`, `pet/pet-store.ts`. Persisted UI prefs go through `local-storage-json.ts` / `ui-preference-cache.ts` / `boolean-preference-cache.ts`; heavy blobs (screenshot previews) are deliberately not persisted.
+No Redux/Zustand. Module-level stores + React Context providers in `src/lib/`, read with `useSyncExternalStore`: `terminal-store.tsx` (agent sessions), `user-terminal-store.tsx` (shell terminals), `scratch-pad-store`, `agent-question-store`, `pet/pet-store.ts`. Persisted UI prefs go through `local-storage-json.ts` / `ui-preference-cache.ts` / `boolean-preference-cache.ts`.
 
 ## Terminals
 

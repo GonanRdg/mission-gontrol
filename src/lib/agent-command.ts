@@ -54,7 +54,7 @@ export function isAgentResumeCommand(agent: TaskAgent, command: string): boolean
 }
 
 export function shouldInjectInitialInput(agent: TaskAgent, isResume: boolean): boolean {
-  // Cursor voice launches intentionally start with `--resume <chatId>` so the
+  // Seeded Cursor launches intentionally start with `--resume <chatId>` so the
   // chat id is stable before hooks run. Seed the first prompt via TTY input even
   // though the command is technically a resume launch.
   return !isResume || agent === "cursor-cli";

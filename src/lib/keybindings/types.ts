@@ -7,6 +7,10 @@ export const HOTKEY_ACTIONS = [
   "project.pinnedSlot",
   "nav.toggle",
   "nav.arrowMode",
+  "nav.focusProjects",
+  "nav.focusSessions",
+  "nav.focusTerminal",
+  "nav.focusBack",
   "search.focus",
   "terminal.toggle",
   "terminal.close",
@@ -37,10 +41,8 @@ export const HOTKEY_ACTIONS = [
   "project.ship",
   "project.runToggle",
   "project.openBrowser",
-  "voice.pushToTalk",
   "prompt.search",
   "scratch.toggle",
-  "screenshot.capture",
   "group.next",
   "group.prev",
   "notifications.open",
@@ -52,6 +54,9 @@ export type Binding = {
   mod: boolean;
   shift: boolean;
   alt: boolean;
+  /** The other platform modifier, held with `mod`: Control on macOS (with
+   *  Cmd), the Windows/Super key elsewhere (with Ctrl). Absent = not held. */
+  ctrl?: boolean;
   key: string;
 };
 
@@ -73,10 +78,26 @@ export const ACTION_META: Record<HotkeyAction, { label: string; description: str
     description:
       "Leave the terminal or a text field for the session list (or the project rail when there is none) so arrow keys move around the app; press again in the session list to return to the open session's terminal. Double-tapping its modifier (Control by default, set above) does the same.",
   },
+  "nav.focusProjects": {
+    label: "Focus project list",
+    description: "Move keyboard focus to the project list, from anywhere including a terminal.",
+  },
+  "nav.focusSessions": {
+    label: "Focus session list",
+    description: "Move keyboard focus to the session list, from anywhere including a terminal.",
+  },
+  "nav.focusTerminal": {
+    label: "Focus session terminal",
+    description: "Move keyboard focus into the open session's terminal.",
+  },
+  "nav.focusBack": {
+    label: "Focus last list",
+    description: "Move keyboard focus back to the project or session list it last left.",
+  },
   "search.focus": { label: "Focus search", description: "Focus the project search field on the home page." },
   "terminal.toggle": { label: "Toggle terminal panel", description: "Show or hide the bottom terminal panel." },
   "terminal.close": { label: "Toggle session panel", description: "Hide the active session panel, or show the last hidden session for the current project." },
-  "terminal.expandToggle": { label: "Expand / shrink session panel", description: "Toggle the session panel between its resizable width and full workspace width for the current project." },
+  "terminal.expandToggle": { label: "Expand / shrink session panel", description: "Show the open session full screen, hiding the project and session lists; press again (or move to a list) to bring them back." },
   "terminal.newTab": { label: "New terminal", description: "Open a new shell tab in the terminal panel." },
   "terminal.cycleNext": { label: "Next terminal tab", description: "Switch to the next terminal tab." },
   "terminal.cyclePrev": { label: "Previous terminal tab", description: "Switch to the previous terminal tab." },
@@ -133,11 +154,6 @@ export const ACTION_META: Record<HotkeyAction, { label: string; description: str
     label: "Open in browser",
     description: "Open the running project's launch URL in your default browser.",
   },
-  "voice.pushToTalk": {
-    label: "Push to talk",
-    description:
-      "Hold to speak a voice command — switch project, run the project, or start an agent. Release to run it.",
-  },
   "prompt.search": {
     label: "Search prompt history",
     description:
@@ -147,11 +163,6 @@ export const ACTION_META: Record<HotkeyAction, { label: string; description: str
     label: "Toggle scratch pad",
     description:
       "Open or close the current project's scratch pad — a temporary place to paste text.",
-  },
-  "screenshot.capture": {
-    label: "Capture screenshot",
-    description:
-      "Start a native region capture (macOS only) — drag a region, then drop the thumbnail on a session to attach it.",
   },
   "group.next": {
     label: "Next group",

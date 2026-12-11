@@ -5,9 +5,16 @@ function normalizeKey(key: string): string {
   return key;
 }
 
+function isMacPlatform(): boolean {
+  return typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
+}
+
 function primaryModifierPressed(e: KeyboardEvent): boolean {
-  const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
-  return isMac ? e.metaKey : e.ctrlKey;
+  return isMacPlatform() ? e.metaKey : e.ctrlKey;
+}
+
+function secondaryModifierPressed(e: KeyboardEvent): boolean {
+  return isMacPlatform() ? e.ctrlKey : e.metaKey;
 }
 
 export function eventToBinding(e: KeyboardEvent): Binding | null {
@@ -17,6 +24,7 @@ export function eventToBinding(e: KeyboardEvent): Binding | null {
     mod: primaryModifierPressed(e),
     shift: e.shiftKey,
     alt: e.altKey,
+    ...(secondaryModifierPressed(e) ? { ctrl: true } : {}),
     key: normalizeKey(key),
   };
 }
@@ -37,6 +45,7 @@ export function matchBinding(e: KeyboardEvent, b: Binding): boolean {
   if (mod !== b.mod) return false;
   if (e.shiftKey !== b.shift) return false;
   if (e.altKey !== b.alt) return false;
+  if (secondaryModifierPressed(e) !== !!b.ctrl) return false;
   return keyMatches(e, b);
 }
 
@@ -57,11 +66,17 @@ export function matchAnyPinnedSlot(e: KeyboardEvent, base: Binding): number | nu
 }
 
 export function bindingsEqual(a: Binding, b: Binding): boolean {
-  return a.mod === b.mod && a.shift === b.shift && a.alt === b.alt && normalizeKey(a.key) === normalizeKey(b.key);
+  return (
+    a.mod === b.mod &&
+    a.shift === b.shift &&
+    a.alt === b.alt &&
+    !!a.ctrl === !!b.ctrl &&
+    normalizeKey(a.key) === normalizeKey(b.key)
+  );
 }
 
 export function bindingComboKey(b: Binding): string {
-  return `${b.mod ? "M" : ""}${b.shift ? "S" : ""}${b.alt ? "A" : ""}|${normalizeKey(b.key)}`;
+  return `${b.mod ? "M" : ""}${b.ctrl ? "C" : ""}${b.shift ? "S" : ""}${b.alt ? "A" : ""}|${normalizeKey(b.key)}`;
 }
 
 export function isValidBinding(b: Binding): { ok: true } | { ok: false; reason: string } {

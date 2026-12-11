@@ -60,23 +60,11 @@ const HEADER_BUTTON_META: Record<
       "The prompt-history search button in the top-bar tools tray. The search palette keeps its hotkey.",
     label: "Show prompt search button",
   },
-  voice: {
-    title: "Push-to-talk",
-    description:
-      "The microphone button in the top-bar tools tray (only shown while voice control is on). Push-to-talk keeps its hotkey.",
-    label: "Show push-to-talk button",
-  },
   notifications: {
     title: "Notifications bell",
     description:
       "The bell in the top bar listing finished sessions and ready diagrams. It has no hotkey — while hidden, finish toasts and OS notifications are the only alert.",
     label: "Show notifications bell",
-  },
-  screenshot: {
-    title: "Screenshot",
-    description:
-      "The camera button in an open project's header (macOS region capture). Capture keeps its hotkey.",
-    label: "Show screenshot button",
   },
   gridView: {
     title: "Grid view",
@@ -141,7 +129,6 @@ export function InterfaceSettingsPage() {
           />
           {headerButtonRow("scratchPad")}
           {headerButtonRow("promptSearch")}
-          {headerButtonRow("voice")}
           {headerButtonRow("notifications")}
         </div>
       </Field>
@@ -154,7 +141,6 @@ export function InterfaceSettingsPage() {
             onChange={(next) => update({ showProjectHeaderGroup: next })}
             label="Show project group tag"
           />
-          {headerButtonRow("screenshot")}
           {headerButtonRow("gridView")}
           {headerButtonRow("fileFinder")}
         </div>

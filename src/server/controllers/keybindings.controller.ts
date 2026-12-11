@@ -16,6 +16,7 @@ const bindingSchema = z.object({
   mod: z.boolean(),
   shift: z.boolean(),
   alt: z.boolean(),
+  ctrl: z.boolean().optional(),
   key: z.string().min(1, "key required"),
 });
 

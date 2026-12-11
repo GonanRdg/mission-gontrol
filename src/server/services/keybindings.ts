@@ -18,6 +18,7 @@ function isBinding(v: unknown): v is Binding {
     typeof b.mod === "boolean" &&
     typeof b.shift === "boolean" &&
     typeof b.alt === "boolean" &&
+    (b.ctrl === undefined || typeof b.ctrl === "boolean") &&
     typeof b.key === "string" &&
     b.key.length > 0
   );

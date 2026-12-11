@@ -23,6 +23,7 @@ function formatKey(key: string): string {
 
 export function formatBindingParts(b: Binding): string[] {
   const parts: string[] = [];
+  if (b.ctrl) parts.push(isMac ? "⌃" : "Super");
   if (b.mod) parts.push(isMac ? "⌘" : "Ctrl");
   if (b.alt) parts.push(isMac ? "⌥" : "Alt");
   if (b.shift) parts.push(isMac ? "⇧" : "Shift");

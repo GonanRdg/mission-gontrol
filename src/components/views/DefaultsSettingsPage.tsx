@@ -29,7 +29,7 @@ import {
   type AiRuntimeModelsResponse,
 } from "~/shared/ai-runtime-defaults";
 
-type DefaultsFeatureId = "sessions" | "commit" | "voice" | "markdown" | "git-handoff";
+type DefaultsFeatureId = "sessions" | "commit" | "model" | "markdown" | "git-handoff";
 
 const DEFAULTS_FEATURES: Array<{
   id: DefaultsFeatureId;
@@ -47,9 +47,9 @@ const DEFAULTS_FEATURES: Array<{
     description: "CLI used when drafting a commit message from a staged diff.",
   },
   {
-    id: "voice",
-    label: "Voice Agents",
-    description: "Harness and model for voice-started sessions.",
+    id: "model",
+    label: "Session Model",
+    description: "Model passed to new sessions of one harness.",
   },
   {
     id: "markdown",
@@ -334,14 +334,14 @@ export function DefaultsSettingsPage() {
                 </Field>
               </FeaturePanel>
             )}
-            {activeFeature === "voice" && (
+            {activeFeature === "model" && (
                 <FeaturePanel
-                  featureId="voice"
-                title="Voice Agents"
+                  featureId="model"
+                title="Session Model"
                 description={
                   <>
-                    When voice starts an agent without naming one, Mission
-                    Control launches this harness and passes the selected model.
+                    New sessions of this harness launch with the selected model.
+                    Other harnesses keep their CLI default.
                   </>
                 }
               >

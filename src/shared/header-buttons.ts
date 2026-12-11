@@ -12,9 +12,7 @@
 export const HEADER_BUTTON_KEYS = [
   "scratchPad",
   "promptSearch",
-  "voice",
   "notifications",
-  "screenshot",
   "gridView",
   "fileFinder",
 ] as const;
@@ -26,9 +24,7 @@ export type HeaderButtonVisibility = Record<HeaderButtonKey, boolean>;
 export const DEFAULT_HEADER_BUTTON_VISIBILITY: HeaderButtonVisibility = {
   scratchPad: true,
   promptSearch: true,
-  voice: true,
   notifications: true,
-  screenshot: true,
   gridView: true,
   fileFinder: true,
 };

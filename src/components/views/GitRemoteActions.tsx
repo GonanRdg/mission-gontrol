@@ -24,7 +24,7 @@ import { useSuspendAppDragRegion } from "~/lib/use-dismissable-menu";
 import { useHotkey } from "~/lib/use-hotkey";
 import { usePaletteCommands } from "~/lib/command-palette";
 import { worktreeScopeKey } from "~/shared/worktrees";
-import { VOICE_SHIP_EVENT } from "~/lib/voice-events";
+import { SHIP_EVENT } from "~/lib/ship-event";
 import { Z_INDEX } from "~/lib/z-index";
 import {
   useGitCommit,
@@ -298,12 +298,12 @@ export function GitRemoteActions({
     enabled: remoteHotkeysEnabled,
   });
 
-  // "Ship it" — from voice control or the project.ship hotkey — means Commit &
+  // "Ship it" — from the project.ship hotkey or menu — means Commit &
   // Push now that no agent session is involved.
   useEffect(() => {
     const onShipIntent = () => void runCommitAndPush();
-    window.addEventListener(VOICE_SHIP_EVENT, onShipIntent);
-    return () => window.removeEventListener(VOICE_SHIP_EVENT, onShipIntent);
+    window.addEventListener(SHIP_EVENT, onShipIntent);
+    return () => window.removeEventListener(SHIP_EVENT, onShipIntent);
   }, [runCommitAndPush]);
 
   const updateMenuRect = useCallback(() => {

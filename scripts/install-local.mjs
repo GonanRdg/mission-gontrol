@@ -132,11 +132,6 @@ if (!skipBuild) {
   const env = { ...nodeEnv, MC_BUILD_VERSION: stamp.version };
   const pnpmRun = (argv) => run(pnpm, [...pnpmArgs, ...argv], { env });
 
-  // The whisper payload is a large one-time download; only fetch it when the
-  // extraResources dir electron-builder reads from is actually missing.
-  if (!existsSync(join(REPO_ROOT, "resources", "whisper", "whisper-server"))) {
-    pnpmRun(["setup:whisper"]);
-  }
   pnpmRun(["build"]);
   pnpmRun(["native:electron"]);
   // --dir: an .app, no DMG/ZIP — nothing here leaves the machine.

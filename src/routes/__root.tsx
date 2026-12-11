@@ -12,12 +12,12 @@ import type { QueryClient } from "@tanstack/react-query";
 import { getRailClusters, usesDirectRailProjectShortcuts } from "~/lib/rail-projects";
 import { getElectron } from "~/lib/electron";
 import { exitFocusSession, isFocusPath } from "~/lib/focus-session";
-import { screenshotSupported } from "~/lib/screenshot";
 import { TopBar, type Crumb } from "~/components/ui/TopBar";
 import { Btn } from "~/components/ui/Btn";
 import { ConfirmDialog } from "~/components/ui/ConfirmDialog";
 import { useHotkey } from "~/lib/use-hotkey";
-import { useArrowModeShortcuts } from "~/lib/arrow-mode";
+import { useArrowModeShortcuts, usePanelFocusShortcuts } from "~/lib/arrow-mode";
+import { focusSessionTerminal, zoneOf } from "~/lib/focus-zones";
 import { isCommandPaletteOpen, usePaletteCommands } from "~/lib/command-palette";
 import { CommandPalette, CommandPaletteButton } from "~/components/views/CommandPalette";
 import { SessionSwitcherProvider } from "~/lib/session-switcher-store";
@@ -40,11 +40,12 @@ import {
   useUserTerminals,
 } from "~/lib/user-terminal-store";
 import { TerminalPanel } from "~/components/views/TerminalPanel";
+import { EmptyState } from "~/components/ui/EmptyState";
+import { useResizablePanel } from "~/lib/use-resizable-panel";
 import { SessionFileDropZone } from "~/components/views/SessionDropzone";
 import { UserTerminalPanel } from "~/components/views/UserTerminalPanel";
 import { ProjectPicker } from "~/components/views/ProjectPicker";
 import { ProjectBar } from "~/components/views/ProjectBar";
-import { ScreenshotThumbnail } from "~/components/views/ScreenshotThumbnail";
 import { AddProjectProvider } from "~/lib/add-project-store";
 import { GroupsDialogProvider } from "~/lib/groups-dialog-store";
 import { ACTIVE_GROUP_ALL, ACTIVE_GROUP_UNGROUPED, useActiveGroup } from "~/lib/active-group";
@@ -98,7 +99,6 @@ import {
 } from "~/lib/settings-navigation";
 
 import { UsagePanel } from "~/components/views/UsagePanel";
-import { VoiceController } from "~/components/views/VoiceController";
 import { SessionNotificationsButton } from "~/components/views/SessionNotificationsButton";
 import { Toaster } from "sonner";
 import { MC_TOAST_CLASS_NAMES, MC_TOAST_CLOSE_ICON } from "~/lib/mc-toast";
@@ -350,9 +350,21 @@ const ProjectTerminalPanel = memo(function ProjectTerminalPanel({
   onToggleExpanded: () => void;
 }) {
   const { activeFor } = useTerminals();
+  const active = activeFor(projectId);
+  if (!active) {
+    return (
+      <div className="mc-terminal-empty">
+        <EmptyState
+          title="No session open"
+          subtitle="Pick a session on the left or start a new one."
+          icon="terminal"
+        />
+      </div>
+    );
+  }
   return (
     <TerminalPanel
-      active={activeFor(projectId)}
+      active={active}
       onClose={onClose}
       onHide={() => onHide(projectId)}
       onPtyReady={onPtyReady}
@@ -361,6 +373,13 @@ const ProjectTerminalPanel = memo(function ProjectTerminalPanel({
     />
   );
 });
+
+// Stacked layout: project rail on top, session list below it in one column.
+const RAIL_STACK_DEFAULT_HEIGHT = 260;
+// ~3 project rows, and a session list that keeps its header plus a few rows.
+const RAIL_STACK_MIN_HEIGHT = 112;
+const SESSION_STACK_MIN_HEIGHT = 200;
+const RAIL_STACK_RESIZE_STEP = 24;
 
 function Shell() {
   const router = useRouter();
@@ -500,11 +519,6 @@ function Shell() {
   // Focused Session Mode strips the whole shell: the /focus route renders the
   // only visible chrome, and the Electron window is a small floating card.
   const focusActive = isFocusPath(path);
-  // The captured-screenshot stack is mounted here (not in the per-project route)
-  // so it survives navigation between projects; the focus branch below returns
-  // before it, so the focus window keeps its own scoped stack. macOS + Electron
-  // only, mirroring the project route's gate.
-  const screenshotsSupported = useMemo(() => screenshotSupported(), []);
 
   // Boot resync guard: if the main process says the window is still in focus
   // mode but we didn't land on a focus path (e.g. state drifted across a dev
@@ -523,37 +537,45 @@ function Shell() {
     // Once per app boot, not on navigation.
   }, []);
 
-  const expandedKey = projectId ? `mc:terminalExpanded:${projectId}` : null;
+  // Full-screen session: hides the project and session lists. A momentary
+  // focus toggle, not a stored layout, so opening a project always shows its
+  // session list.
   const [terminalExpanded, setTerminalExpanded] = useState<boolean>(false);
   useEffect(() => {
-    if (!expandedKey) {
-      setTerminalExpanded(false);
-      return;
-    }
-    try {
-      setTerminalExpanded(window.localStorage.getItem(expandedKey) === "1");
-    } catch {
-      setTerminalExpanded(false);
-    }
-  }, [expandedKey]);
+    setTerminalExpanded(false);
+  }, [projectId]);
   const toggleTerminalExpanded = useCallback(() => {
-    if (!expandedKey) return;
-    setTerminalExpanded((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(expandedKey, next ? "1" : "0");
-      } catch {
-        // ignore quota / privacy-mode errors
-      }
-      return next;
-    });
-  }, [expandedKey]);
+    if (!projectId) return;
+    setTerminalExpanded((prev) => !prev);
+  }, [projectId]);
   const sessionExpanded =
     !!projectId && terminalExpanded && hasActiveSession;
+  const sessionExpandedRef = useRef(sessionExpanded);
+  sessionExpandedRef.current = sessionExpanded;
   // Grid view takes over the whole workspace: the Outlet (which renders the
   // grid below the project header) spans full width and the single right-hand
   // terminal panel is hidden.
   const gridActive = !!projectId && gridView;
+  // Project pages stack the session list under the rail so the terminal takes
+  // the rest of the width. Grid view and other pages keep rail | page.
+  const stacked = !!projectId && !gridActive;
+  const workspaceRowRef = useRef<HTMLDivElement | null>(null);
+  const railStackMaxHeight = useCallback((viewport: number) => {
+    const rowHeight = workspaceRowRef.current?.clientHeight || viewport;
+    return Math.max(RAIL_STACK_MIN_HEIGHT, rowHeight - SESSION_STACK_MIN_HEIGHT);
+  }, []);
+  const {
+    size: railStackHeight,
+    onMouseDown: onRailStackResizeMouseDown,
+    resizeTo: resizeRailStack,
+  } = useResizablePanel({
+    storageKey: "mc:railStackHeight",
+    axis: "y",
+    defaultSize: RAIL_STACK_DEFAULT_HEIGHT,
+    minSize: RAIL_STACK_MIN_HEIGHT,
+    maxSize: railStackMaxHeight,
+    resizeEdge: "end",
+  });
   // The group is the broadest context, so it leads the breadcrumb:
   // Group › Project › Scope. Omitted (not just null-rendered) when no groups
   // exist so no dangling separator renders, and absent on the app-global
@@ -740,12 +762,24 @@ function Shell() {
         window.dispatchEvent(new Event(GRID_EXPAND_TOGGLE_EVENT));
         return;
       }
-      if (projectId && hasActiveSession) toggleTerminalExpanded();
+      if (projectId && hasActiveSession) {
+        // Going full screen hides the lists: a caret left in them would drop
+        // to the page, so it moves into the session's terminal.
+        const hidesFocus = !sessionExpanded && zoneOf(document.activeElement) != null;
+        toggleTerminalExpanded();
+        if (hidesFocus) requestAnimationFrame(() => focusSessionTerminal());
+      }
     },
     { capture: true },
   );
   useHotkey("nav.toggle", goHome);
-  useArrowModeShortcuts();
+  const revealLists = useCallback(() => {
+    if (!sessionExpandedRef.current) return false;
+    setTerminalExpanded(false);
+    return true;
+  }, []);
+  useArrowModeShortcuts(revealLists);
+  usePanelFocusShortcuts(revealLists);
   usePaletteCommands([
     { id: "nav.home", label: "Go home", run: async () => { if (focusActive) await exitFocusSession(router); goHome(); } },
     { id: "terminal.toggle", label: "Show / hide terminal panel", shortcut: "terminal.toggle", run: togglePanel },
@@ -918,7 +952,6 @@ function Shell() {
 
   return (
     <>
-      {screenshotsSupported && <ScreenshotThumbnail projectId={projectId} />}
       <div id="root">
         <div
           aria-hidden
@@ -958,7 +991,7 @@ function Shell() {
           right={
             <>
               <ProviderUsageIndicator />
-              {/* Scratch pads / prompt search / voice collapse behind "…" so
+              {/* Scratch pads / prompt search collapse behind "…" so
                * the rail stays at status + settings; grid view moved into the
                * project header beside the session controls it acts on. */}
               <HeaderToolsCluster />
@@ -990,41 +1023,72 @@ function Shell() {
             minHeight: 0,
           }}
         >
-          <div style={{ flex: 1, display: "flex", overflow: "hidden", minHeight: 0 }}>
-            <ProjectBar disabled={activeResuming} />
-            {/* Content row: the Outlet and the docked session panel only, so the
-             * panel sizes against what is left of the resizable rail. */}
-            <div style={{ flex: 1, display: "flex", overflow: "hidden", minWidth: 0, minHeight: 0 }}>
-              <div
-                style={{
-                  position: "relative",
-                  flex: 1,
-                  // Grid view lives inside the Outlet, so the expanded-terminal
-                  // flag must never hide it — both can be true at once (the
-                  // expand flag persists per project, the grid flag globally).
-                  display: sessionExpanded && !gridActive ? "none" : "flex",
-                  flexDirection: "column",
-                  overflow: "hidden",
-                  // The session list floor is enforced by the panel's max-width
-                  // (TerminalPanel), which can yield it when the row is too narrow.
-                  minWidth: 0,
-                  minHeight: 0,
-                }}
-              >
-                <Outlet />
-                {activeResuming && activeSandbox && <SandboxResumingOverlay name={activeSandbox.name} />}
-              </div>
-              {projectId && !gridActive && (
-                <ProjectTerminalPanel
-                  projectId={projectId}
-                  onClose={close}
-                  onHide={deselect}
-                  onPtyReady={setPtyId}
-                  expanded={sessionExpanded}
-                  onToggleExpanded={toggleTerminalExpanded}
+          {/* One grid whose children never reorder, so switching between the
+           * stacked and side-by-side placements (grid view toggle) never
+           * remounts the Outlet. Placement lives in styles.css. */}
+          <div
+            ref={workspaceRowRef}
+            className="mc-workspace-row"
+            data-stacked={stacked ? "true" : undefined}
+            data-session-expanded={stacked && sessionExpanded ? "true" : undefined}
+            style={
+              stacked
+                ? ({ "--mc-rail-stack-height": `${railStackHeight}px` } as React.CSSProperties)
+                : undefined
+            }
+          >
+            <ProjectBar disabled={activeResuming} stacked={stacked} />
+            <div
+              className="mc-workspace-main"
+              style={{
+                position: "relative",
+                // Grid view lives inside the Outlet, so the expanded-terminal
+                // flag must never hide it — both can be true at once (the
+                // expand flag persists per project, the grid flag globally).
+                display: sessionExpanded && !gridActive ? "none" : "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+                minWidth: 0,
+                minHeight: 0,
+              }}
+            >
+              {stacked && (
+                <div
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="Resize project list"
+                  aria-valuemin={RAIL_STACK_MIN_HEIGHT}
+                  aria-valuenow={railStackHeight}
+                  tabIndex={0}
+                  className="mc-rail-stack-resize"
+                  title="Drag to resize, double-click to reset"
+                  onMouseDown={(e) => {
+                    if (e.button !== 0) return;
+                    onRailStackResizeMouseDown(e);
+                  }}
+                  onDoubleClick={() => resizeRailStack(RAIL_STACK_DEFAULT_HEIGHT)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                    e.preventDefault();
+                    resizeRailStack(
+                      railStackHeight + (e.key === "ArrowDown" ? 1 : -1) * RAIL_STACK_RESIZE_STEP,
+                    );
+                  }}
                 />
               )}
+              <Outlet />
+              {activeResuming && activeSandbox && <SandboxResumingOverlay name={activeSandbox.name} />}
             </div>
+            {projectId && !gridActive && (
+              <ProjectTerminalPanel
+                projectId={projectId}
+                onClose={close}
+                onHide={deselect}
+                onPtyReady={setPtyId}
+                expanded={sessionExpanded}
+                onToggleExpanded={toggleTerminalExpanded}
+              />
+            )}
           </div>
           <UserTerminalPanel />
         </div>
@@ -1058,7 +1122,6 @@ function Shell() {
             classNames: MC_TOAST_CLASS_NAMES,
           }}
         />
-        <VoiceController />
         {/* PetWidget + RemotePets render via the lazy PetHost (Shell sibling). */}
         <SessionFileDropZone />
       </div>

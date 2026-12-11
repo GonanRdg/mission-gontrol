@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRovingKey, nextRovingIndex, rovingTabStopId } from "../focus-zones";
+import { isRovingKey, nextRovingIndex, panelTarget, rovingTabStopId } from "../focus-zones";
 
 describe("nextRovingIndex", () => {
   it("moves one step and stops at the ends", () => {
@@ -51,5 +51,25 @@ describe("isRovingKey", () => {
   it("accepts only vertical navigation keys", () => {
     expect(["ArrowUp", "ArrowDown", "Home", "End"].every(isRovingKey)).toBe(true);
     expect(["ArrowLeft", "ArrowRight", "Enter", " ", "Tab"].some(isRovingKey)).toBe(false);
+  });
+});
+
+describe("panelTarget", () => {
+  it("sends up/down/right to the rail, the session list and the terminal from anywhere", () => {
+    for (const from of ["rail", "sessions", null] as const) {
+      expect(panelTarget("projects", from, "sessions")).toBe("rail");
+      expect(panelTarget("sessions", from, "rail")).toBe("sessions");
+      expect(panelTarget("terminal", from, "rail")).toBe("terminal");
+    }
+  });
+
+  it("returns from the terminal to the list focus last left", () => {
+    expect(panelTarget("back", null, "rail")).toBe("rail");
+    expect(panelTarget("back", null, "sessions")).toBe("sessions");
+  });
+
+  it("stays put on back when focus is already in a list", () => {
+    expect(panelTarget("back", "rail", "sessions")).toBeNull();
+    expect(panelTarget("back", "sessions", "rail")).toBeNull();
   });
 });

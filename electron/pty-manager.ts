@@ -219,9 +219,9 @@ function appendBuffer(p: Pty, data: string): number {
   return seq;
 }
 
-// A voice-seeded starting prompt is written to the agent's stdin like the user
-// typing. Drop C0/DEL control bytes so a mis-transcription can't drive TUI
-// keybindings; the submit CR is added separately by the caller.
+// A seeded starting prompt is written to the agent's stdin like the user
+// typing. Drop C0/DEL control bytes so the text can't drive TUI keybindings;
+// the submit CR is added separately by the caller.
 function sanitizeInitialInput(text: string | undefined): string | undefined {
   if (!text) return undefined;
   const clean = Array.from(text)
@@ -658,7 +658,7 @@ export function registerPtyHandlers(
       };
       ptys.set(id, p);
 
-      // Voice control can seed a fresh agent session with a starting prompt.
+      // The git handoff can seed a fresh agent session with a starting prompt.
       // The agent's TUI isn't ready for input the instant it spawns, so we wait
       // for its first output plus a short settle before writing — otherwise the
       // text is dropped during startup. Fires exactly once; the trailing CR is

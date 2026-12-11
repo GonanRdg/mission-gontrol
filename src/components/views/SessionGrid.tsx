@@ -840,7 +840,7 @@ export function SessionGrid({
   );
   // Task whose cell is momentarily spotlighted after a notification "Open".
   const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
-  // Cell pulsing the "image landed here" flash after a screenshot attach. The
+  // Cell pulsing the "image landed here" flash after an image attach. The
   // nonce keys the overlay so a repeat attach to the same cell replays it; the
   // overlay clears itself on animationend.
   const [attachFlash, setAttachFlash] = useState<{ taskId: string; nonce: number } | null>(null);

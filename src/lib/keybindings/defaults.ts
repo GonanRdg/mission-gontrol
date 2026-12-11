@@ -15,6 +15,13 @@ export const DEFAULT_BINDINGS: BindingMap = {
   // Plain Escape belongs to the agent running in the terminal (Claude Code
   // stops its prompt with it); the mod variant is swallowed before xterm.
   "nav.arrowMode": makeBinding({ mod: true, key: "Escape" }),
+  // Panel focus by direction (rail above sessions, terminal to the right).
+  // Ctrl+Cmd keeps them clear of the terminal's Cmd+arrow line jumps and of
+  // macOS's Ctrl+arrow Spaces switching.
+  "nav.focusProjects": makeBinding({ mod: true, ctrl: true, key: "ArrowUp" }),
+  "nav.focusSessions": makeBinding({ mod: true, ctrl: true, key: "ArrowDown" }),
+  "nav.focusTerminal": makeBinding({ mod: true, ctrl: true, key: "ArrowRight" }),
+  "nav.focusBack": makeBinding({ mod: true, ctrl: true, key: "ArrowLeft" }),
   "search.focus": makeBinding({ mod: true, key: "/" }),
   "terminal.toggle": makeBinding({ mod: true, key: "`" }),
   "terminal.close": makeBinding({ mod: true, key: "l" }),
@@ -47,16 +54,14 @@ export const DEFAULT_BINDINGS: BindingMap = {
   "git.push": makeBinding({ mod: true, shift: true, alt: true, key: "p" }),
   "git.createPullRequest": makeBinding({ mod: true, shift: true, alt: true, key: "o" }),
   // Ship reads as the "big commit & submit": mod+Shift+Enter escalates
-  // dialog.submit's mod+Enter. mod+S (the natural mnemonic) is file.save and
-  // mod+Shift+S is screenshot.capture, so Enter keeps it collision-free.
+  // dialog.submit's mod+Enter. mod+S (the natural mnemonic) is file.save, so
+  // Enter keeps it collision-free.
   "project.ship": makeBinding({ mod: true, shift: true, key: "Enter" }),
   "project.runToggle": makeBinding({ mod: true, key: "." }),
   "project.openBrowser": makeBinding({ mod: true, key: "b" }),
-  "voice.pushToTalk": makeBinding({ mod: true, shift: true, key: "v" }),
   "prompt.search": makeBinding({ mod: true, shift: true, key: "p" }),
   // "J for jot" — mod+J is one of the few free single-modifier chords left.
   "scratch.toggle": makeBinding({ mod: true, key: "j" }),
-  "screenshot.capture": makeBinding({ mod: true, shift: true, key: "s" }),
   // Alt variants of the terminal (mod) and session (mod+shift) cycle chords —
   // same ]/[ mnemonic, third modifier tier for the group context.
   "group.next": makeBinding({ mod: true, alt: true, key: "]" }),

@@ -25,7 +25,6 @@ export const KEYBINDING_GROUPS: KeybindingGroup[] = [
       "session.gridLayout",
       "session.gridView",
       "session.focusMode",
-      "screenshot.capture",
     ],
   },
   {
@@ -82,9 +81,12 @@ export const KEYBINDING_GROUPS: KeybindingGroup[] = [
     actions: [
       "command.palette",
       "nav.arrowMode",
+      "nav.focusProjects",
+      "nav.focusSessions",
+      "nav.focusTerminal",
+      "nav.focusBack",
       "notifications.open",
       "dialog.submit",
-      "voice.pushToTalk",
     ],
   },
 ];

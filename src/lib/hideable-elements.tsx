@@ -53,9 +53,7 @@ const SESSION_BUTTON_LABELS: Record<SessionHeaderButtonKey, string> = {
 const HEADER_BUTTON_LABELS: Record<HeaderButtonKey, string> = {
   scratchPad: "scratch pads button",
   promptSearch: "prompt search button",
-  voice: "push-to-talk button",
   notifications: "notifications bell",
-  screenshot: "screenshot button",
   gridView: "grid view button",
   fileFinder: "find file button",
 };

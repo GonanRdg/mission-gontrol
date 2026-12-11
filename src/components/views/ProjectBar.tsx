@@ -10,6 +10,8 @@ import type { Group } from "~/db/schema";
 import { ProjectIcon } from "~/components/ui/ProjectIcon";
 import { Icon } from "~/components/ui/Icon";
 import { CardFrame } from "~/components/ui/CardFrame";
+import { ListFilterInput } from "~/components/ui/ListFilterInput";
+import { isTypeToFilterKey, matchesListFilter } from "~/lib/list-filter";
 import { ContextMenuPopover } from "~/components/ui/ContextMenuPopover";
 import { DropdownMenuItem } from "~/components/ui/DropdownMenuItem";
 import { ProjectDialog } from "~/components/views/ProjectDialog";
@@ -50,12 +52,15 @@ const GROUP_LABEL_HEIGHT = 20;
 // Labeled rail: one row per project (full name, no monogram chip). The width is
 // user-resizable and stored as the flat-theme width; the painted frame adds its
 // ring on top. The default fits typical service names next to a full meta strip.
-const LABELED_BAR_WIDTH = 212;
-const LABELED_BAR_MIN_WIDTH = 140;
-const LABELED_BAR_MAX_WIDTH = 420;
+const LABELED_BAR_WIDTH = 260;
+// The stacked layout puts the session list under the rail, so the floor keeps
+// session titles readable and the cap lets long names show in full.
+const LABELED_BAR_MIN_WIDTH = 180;
+const labeledBarMaxWidth = (viewport: number) => Math.min(720, Math.max(420, viewport * 0.45));
 const LABELED_RESIZE_STEP = 16;
 const LABELED_ITEM_HEIGHT = 30;
 const LABELED_GAP = 2;
+const FILTER_HEIGHT = 26;
 
 export const railLabelsPreference = createBooleanPreferenceCache("mc:projectRailLabels");
 
@@ -89,7 +94,14 @@ type RailRow = {
 // Memoized: the shell re-renders on route/settings changes, but ProjectBar's
 // only prop is a stable boolean — it should re-render only when `disabled`
 // flips or its own query subscriptions move, never just because the shell did.
-export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disabled?: boolean }) {
+export const ProjectBar = memo(function ProjectBar({
+  disabled = false,
+  stacked = false,
+}: {
+  disabled?: boolean;
+  /** Session list sits under the rail in the same column: names always show. */
+  stacked?: boolean;
+}) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const queryClient = useQueryClient();
@@ -101,7 +113,8 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   const minimal = settings?.minimalTheme ?? false;
   // Labels default on; the stored choice is read after mount so SSR and the
   // first client render agree.
-  const [labeled, setLabeled] = useState(true);
+  const [labeledPreference, setLabeled] = useState(true);
+  const labeled = labeledPreference || stacked;
   useEffect(() => {
     if (railLabelsPreference.has()) setLabeled(railLabelsPreference.read());
   }, []);
@@ -114,7 +127,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
     axis: "x",
     defaultSize: LABELED_BAR_WIDTH,
     minSize: LABELED_BAR_MIN_WIDTH,
-    maxSize: () => LABELED_BAR_MAX_WIDTH,
+    maxSize: labeledBarMaxWidth,
     resizeEdge: "end",
   });
   const toggleLabeled = useCallback(() => {
@@ -201,11 +214,35 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
     for (const group of groups) if (!seen.has(group.id)) out.push(group);
     return out;
   }, [groupDragOrder, groups]);
-  const railClusters = useMemo(() => {
+  const allRailClusters = useMemo(() => {
     if (!groupScoped) return clusterPinnedByGroup(sortedPinned, orderedGroups);
     const cluster = getGroupRailCluster(projects ?? [], orderedGroups, activeGroup);
     return cluster.projects.length > 0 ? [cluster] : [];
   }, [activeGroup, groupScoped, orderedGroups, sortedPinned, projects]);
+  // Filter box: narrows the rail to matching projects. Group and project
+  // numbers stay those of the full rail, since the chords act on it; dragging
+  // and keyboard reordering pause while a filter is on.
+  const [railFilter, setRailFilter] = useState("");
+  const railFilterRef = useRef<HTMLInputElement | null>(null);
+  const filtering = railFilter.trim() !== "";
+  const railClusters = useMemo(() => {
+    if (!filtering) return allRailClusters;
+    return allRailClusters
+      .map((cluster) => ({
+        ...cluster,
+        projects: cluster.projects.filter((project) => matchesListFilter(railFilter, project.name)),
+      }))
+      .filter((cluster) => cluster.projects.length > 0);
+  }, [allRailClusters, filtering, railFilter]);
+  const railNumbers = useMemo(() => {
+    const groupNumber = new Map<string, number>();
+    const projectNumber = new Map<string, number>();
+    allRailClusters.forEach((cluster, clusterIndex) => {
+      groupNumber.set(cluster.key, clusterIndex + 1);
+      cluster.projects.forEach((project, projectIndex) => projectNumber.set(project.id, projectIndex + 1));
+    });
+    return { groupNumber, projectNumber };
+  }, [allRailClusters]);
   const visible = useMemo(() => railClusters.flatMap((c) => c.projects), [railClusters]);
   const visibleById = useMemo(
     () => new Map(visible.map((project) => [project.id, project])),
@@ -780,7 +817,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   // headers are stable project drop targets. The scoped rail still disappears
   // when the selected group has no projects because there is nothing to move
   // into it from that isolated view.
-  if (railClusters.length === 0) return null;
+  if (allRailClusters.length === 0) return null;
 
   const activeId = pathname.match(/^\/projects\/([^/]+)/)?.[1];
   const activeIndex = visible.findIndex((p) => p.id === activeId);
@@ -797,6 +834,8 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
   const directProjectShortcuts = usesDirectRailProjectShortcuts(groups, activeGroup);
   const showClusterLabels = !directProjectShortcuts;
   const PAD_TOP = labeled ? 8 : minimal ? 18 : 12;
+  // The filter box needs the labeled rail's width; the icon rail has no room.
+  const showFilter = labeled;
   const PAD_X = minimal ? 4 : labeled ? 6 : 8;
   // Painted CardFrame draws a 16px border-image ring inside the width; the
   // labeled rail adds it on top so painted rows get the same name room as flat.
@@ -869,7 +908,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
       }}
       onClick={(e) => {
         // A click on the rail's empty area keeps keyboard focus in the rail.
-        if ((e.target as HTMLElement).closest("button")) return;
+        if ((e.target as HTMLElement).closest("button, [data-list-filter]")) return;
         barRef.current
           ?.querySelector<HTMLElement>('[data-rail-tile][tabindex="0"]')
           ?.focus({ preventScroll: true });
@@ -899,7 +938,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
           aria-hidden
           style={{
             position: "absolute",
-            top: PAD_TOP,
+            top: PAD_TOP + (showFilter ? FILTER_HEIGHT + gap : 0),
             // Labeled rows span the content box; insetting from both padding
             // edges tracks it through the painted frame border and a scrollbar.
             left: labeled ? PAD_X : "50%",
@@ -921,7 +960,31 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
           }}
         />
       )}
+      {showFilter && (
+        <ListFilterInput
+          ref={railFilterRef}
+          zone="rail"
+          value={railFilter}
+          placeholder="Filter projects"
+          onChange={setRailFilter}
+          onEnterList={() => {
+            const first = barRef.current?.querySelector<HTMLElement>("[data-rail-tile]");
+            first?.focus();
+            return !!first;
+          }}
+          onOpenFirst={() => {
+            const first = visible[0];
+            if (!first) return;
+            setRailFilter("");
+            openProjectFromRail(first.id);
+          }}
+        />
+      )}
+      {filtering && railClusters.length === 0 && (
+        <div className="mc-list-filter-empty">No matching projects</div>
+      )}
       {railClusters.map((cluster, clusterIndex) => {
+        const groupNumber = railNumbers.groupNumber.get(cluster.key) ?? clusterIndex + 1;
         // During a GROUP drag every element of a cluster (header + tiles)
         // translates by the same offset, so groups move as rigid blocks: the
         // grabbed one glued to the pointer (no transition), displaced ones
@@ -960,8 +1023,8 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
               const isDraggingGroup = isDragCluster;
               const c = cluster.color;
               const headerTitle = isUngrouped
-                ? `${cluster.label} — group ${clusterIndex + 1} (⌘${clusterIndex + 1} then a project number)`
-                : `${cluster.label} — group ${clusterIndex + 1} (⌘${clusterIndex + 1} then a project number)${isEmpty ? " — empty; drag a project here" : ""} — drag or press Shift+Arrow Up/Down to reorder groups`;
+                ? `${cluster.label} — group ${groupNumber} (⌘${groupNumber} then a project number)`
+                : `${cluster.label} — group ${groupNumber} (⌘${groupNumber} then a project number)${isEmpty ? " — empty; drag a project here" : ""} — drag or press Shift+Arrow Up/Down to reorder groups`;
               // The group number is the ⌘-chord key, so it wears a keycap: a
               // group-tinted chip that reads as a shortcut and stays role-distinct
               // from the neutral hotkey badges on the tiles below.
@@ -987,7 +1050,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                       : "var(--text-dim)",
                   }}
                 >
-                  {clusterIndex + 1}
+                  {groupNumber}
                 </span>
               );
               const nameLabel = (
@@ -1056,12 +1119,12 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
                   // Out of the tab order: the rail is one tab stop (its tiles).
                   tabIndex={-1}
                   onPointerDown={(e) => {
-                    if (disabled) return;
+                    if (disabled || filtering) return;
                     startGroupPointerDrag(cluster.key, e);
                   }}
                   onDragStart={(e) => e.preventDefault()}
                   onKeyDown={(e) => {
-                    if (disabled) return;
+                    if (disabled || filtering) return;
                     if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
                     e.preventDefault();
                     moveGroupByKeyboard(cluster.key, e.key === "ArrowUp" ? -1 : 1);
@@ -1164,8 +1227,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
         const isActive = idx === activeIndex;
         // Project numbers restart per cluster when group chords are visible;
         // the no-groups rail has one flat cluster, so these are direct slots.
-        const projectNumber = projectIndex + 1;
-        const groupNumber = clusterIndex + 1;
+        const projectNumber = railNumbers.projectNumber.get(project.id) ?? projectIndex + 1;
         const hotkey = projectNumber <= HOTKEY_LIMIT ? projectNumber : null;
         const chordHint = directProjectShortcuts
           ? pinnedSlotBinding(projectNumber)
@@ -1236,7 +1298,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
             onPointerDown={(e) => {
               // Only pinned tiles reorder — the group workspace's alphabetical
               // unpinned tail has a computed order with nothing to drag.
-              if (project.pinned) startProjectPointerDrag(project.id, e);
+              if (project.pinned && !filtering) startProjectPointerDrag(project.id, e);
             }}
             onDragStart={(e) => e.preventDefault()}
             onMouseEnter={(e) => {
@@ -1245,20 +1307,29 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
             }}
             onKeyDown={(e) => {
               if (disabled || e.metaKey || e.ctrlKey || e.altKey) return;
+              if (isTypeToFilterKey(e) || e.key === "/") {
+                // Typing on a tile starts filtering the rail; "/" just opens the box.
+                if (!showFilter) return;
+                e.preventDefault();
+                if (e.key !== "/") setRailFilter((current) => current + e.key);
+                railFilterRef.current?.focus();
+                return;
+              }
               if (e.shiftKey) {
-                if (!project.pinned || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                if (filtering || !project.pinned || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
                 e.preventDefault();
                 refocusTileRef.current = { id: project.id, until: Date.now() + 1000 };
                 movePinnedProjectByKeyboard(project.id, e.key === "ArrowUp" ? -1 : 1);
                 return;
               }
-              // Arrows/Home/End only move focus; Enter (and ArrowRight) open the
-              // project into its session list. Space stays the native click:
-              // open the project, keep focus on the rail.
+              // Arrows/Home/End only move focus; Enter opens the project into
+              // its session list. Space stays the native click: open the
+              // project, keep focus on the rail. Panels change with the
+              // nav.focus* chords, not Left/Right.
               if (isRovingKey(e.key)) {
                 e.preventDefault();
                 moveRailFocus(e.currentTarget, e.key);
-              } else if (e.key === "Enter" || e.key === "ArrowRight") {
+              } else if (e.key === "Enter") {
                 e.preventDefault();
                 openProjectFromRail(project.id);
               }
@@ -1500,6 +1571,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
         </Fragment>
         );
       })}
+      {!stacked && (
       <button
         type="button"
         className="mc-rail-toggle"
@@ -1516,6 +1588,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
       >
         <Icon name={labeled ? "chevron-left" : "chevron-right"} size={12} />
       </button>
+      )}
       {menu && (
         <ContextMenuPopover
           anchor={menu}
@@ -1556,7 +1629,7 @@ export const ProjectBar = memo(function ProjectBar({ disabled = false }: { disab
         aria-orientation="vertical"
         aria-label="Resize project rail"
         aria-valuemin={LABELED_BAR_MIN_WIDTH}
-        aria-valuemax={LABELED_BAR_MAX_WIDTH}
+        aria-valuemax={labeledBarMaxWidth(typeof window === "undefined" ? 0 : window.innerWidth)}
         aria-valuenow={labeledWidth}
         tabIndex={0}
         className="mc-rail-resize"

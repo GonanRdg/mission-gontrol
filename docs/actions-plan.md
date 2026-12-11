@@ -159,7 +159,7 @@ Start
 ```
 
 Nothing new in the runtime. `createSession` (`src/routes/projects.$id.tsx:1461`) already takes
-`initialInput`; it is stashed in `src/lib/voice-session-prompts.ts` and written by
+`initialInput`; it is stashed in `src/lib/session-initial-input.ts` and written by
 `electron/pty-manager.ts` once the agent TUI has settled, followed by a CR.
 
 `submitInitialInput` stays `true` — the prompt is inspectable before Start via the live preview,

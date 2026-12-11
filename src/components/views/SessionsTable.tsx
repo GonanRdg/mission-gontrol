@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { Btn } from "~/components/ui/Btn";
-import { CardFrame } from "~/components/ui/CardFrame";
 import { STATUS_META } from "~/lib/design-meta";
 import { formatRelativeTimeShort } from "~/lib/format-relative-time";
 import { isSentinelTitle } from "~/lib/task-sentinels";
@@ -38,7 +37,7 @@ export function SessionsTable({
 
   return (
     <div>
-      <CardFrame className="mc-sessions-table-frame">
+      <div className="mc-sessions-table-frame">
         <div className="mc-sessions-table-scroll">
           <table className="mc-sessions-table" aria-label="Sessions">
             <colgroup>
@@ -76,6 +75,9 @@ export function SessionsTable({
                     const status = STATUS_META[task.status];
                     const selected = task.id === activeId;
                     const tabStop = task.id === tabStopId;
+                    const statusColor = task.archived ? "var(--text-dim)" : status.color;
+                    const updatedIso = new Date(task.updatedAt).toISOString();
+                    const updatedShort = formatRelativeTimeShort(task.updatedAt);
                     return (
                       <tr
                         key={task.id}
@@ -102,14 +104,22 @@ export function SessionsTable({
                             title={task.title}
                             data-sentinel={isSentinelTitle(task.title) ? "true" : undefined}
                           >
+                            <span
+                              className="mc-sessions-status-dot mc-sessions-open-dot"
+                              style={{ background: statusColor }}
+                              aria-hidden
+                            />
                             <span className="mc-sessions-open-title">{task.title}</span>
+                            <time className="mc-sessions-open-time" dateTime={updatedIso} aria-hidden>
+                              {updatedShort}
+                            </time>
                           </button>
                         </td>
-                        <td>
+                        <td className="mc-sessions-status-cell">
                           <span className="mc-sessions-status">
                             <span
                               className="mc-sessions-status-dot"
-                              style={{ background: task.archived ? "var(--text-dim)" : status.color }}
+                              style={{ background: statusColor }}
                               aria-hidden
                             />
                             <span className="mc-sessions-status-label">
@@ -118,8 +128,8 @@ export function SessionsTable({
                           </span>
                         </td>
                         <td className="mc-sessions-updated">
-                          <time dateTime={new Date(task.updatedAt).toISOString()} title={new Date(task.updatedAt).toLocaleString()}>
-                            {formatRelativeTimeShort(task.updatedAt)}
+                          <time dateTime={updatedIso} title={new Date(task.updatedAt).toLocaleString()}>
+                            {updatedShort}
                           </time>
                         </td>
                         <td>
@@ -140,7 +150,7 @@ export function SessionsTable({
             })}
           </table>
         </div>
-      </CardFrame>
+      </div>
       {hiddenCount > 0 && (
         <div style={{ marginTop: 6 }}>
           <Btn variant="ghost" onClick={() => setShowAll(true)}>Show all {tasks.length}</Btn>

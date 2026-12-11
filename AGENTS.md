@@ -50,7 +50,7 @@ Electron desktop control surface for running agentic coding CLIs (Claude Code, C
 - **Node 24** (`.nvmrc`, `engines >=24 <25`), enforced by `scripts/require-node-24.mjs` as a `pre*` hook on almost every script. Node 26 fails the gate and the natives error with `NODE_MODULE_VERSION`.
 - **pnpm 11.1.2** via corepack (`packageManager`). Run tasks through `pnpm`, never bare `vitest`/`tsc`/`electron` — the pre-hooks keep native bindings matching.
 - Dependencies pinned exact (`savePrefix: ""` in `pnpm-workspace.yaml`, which also holds security `overrides` and `allowBuilds`).
-- Electron 41 · TypeScript 6 (strict) · React 19.2 · Vite 8 · Tailwind 4 (no config file) · eslint 10 flat · TanStack Start + Router + Query 5 · Zod 4 · `better-sqlite3` 12 + drizzle 0.45 · `node-pty` 1.2 beta + `@xterm/xterm` 6 · CodeMirror 6 · mermaid · `web-tree-sitter` · bundled whisper.cpp · `@modelcontextprotocol/sdk`.
+- Electron 41 · TypeScript 6 (strict) · React 19.2 · Vite 8 · Tailwind 4 (no config file) · eslint 10 flat · TanStack Start + Router + Query 5 · Zod 4 · `better-sqlite3` 12 + drizzle 0.45 · `node-pty` 1.2 beta + `@xterm/xterm` 6 · CodeMirror 6 · mermaid · `web-tree-sitter` · `@modelcontextprotocol/sdk`.
 
 **Native-module ABI split** (frequent breakage):
 - `better-sqlite3` loads in both the Node dev/test server and packaged Electron; `scripts/ensure-{node,electron}-sqlite.mjs` swap the binding, `src/db/better-sqlite3-native-binding.ts` resolves it at runtime.
@@ -71,7 +71,6 @@ pnpm build                # web (vite + copy bundled skills) + electron tsc
 pnpm install:local        # build + swap into /Applications (see docs/agents/release.md)
 pnpm dist:mac | dist:mac:x64   # DMGs, --publish never (see docs/agents/packaging-macos.md)
 pnpm db:generate | db:push     # drizzle-kit, dev diffing only
-pnpm setup:whisper        # bundled whisper resources (needed for packaging)
 pnpm remote-vm deploy aws --name x   # sandbox VM (docs/remote-vm-cli.md)
 ```
 

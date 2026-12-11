@@ -35,13 +35,6 @@ export default async function afterPack(context) {
   const appPath = path.join(context.appOutDir, appName);
   const entitlements = path.join(context.packager.info.projectDir, "build", "entitlements.mac.plist");
 
-  const whisper = path.join(appPath, "Contents", "Resources", "whisper", "whisper-server");
-  const targetArch = context.arch === 1 ? "x86_64" : "arm64";
-  const architecture = spawnSync("lipo", [whisper, "-verify_arch", targetArch], { encoding: "utf8" });
-  if (architecture.status !== 0) {
-    throw new Error(`Bundled speech server does not support ${targetArch}: ${architecture.stderr}`);
-  }
-
   const sign = spawnSync(
     "codesign",
     [

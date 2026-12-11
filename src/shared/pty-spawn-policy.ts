@@ -27,14 +27,13 @@ export type AgentSpawnRequest = BaseSpawnRequest & {
   dangerouslySkipPermissions?: boolean;
   shell?: never;
   // Optional starting prompt written to the agent's stdin once its TUI is ready
-  // (used by voice control to seed a session). This is input DATA, not part of
+  // (used by the git handoff to seed a session). This is input DATA, not part of
   // the spawn command — it never passes through the argv allow-list, exactly
   // like a user typing into the terminal.
   initialInput?: string;
-  // Whether `initialInput` is submitted for the user. Default true (voice
-  // control speaks a whole task and expects it to run). False types the prompt
-  // into the agent's input box and stops — used by the git handoff, where the
-  // point is to read the pre-written context before letting it run.
+  // Whether `initialInput` is submitted for the user. Default true. False types
+  // the prompt into the agent's input box and stops — used by the git handoff,
+  // where the point is to read the pre-written context before letting it run.
   submitInitialInput?: boolean;
 };
 

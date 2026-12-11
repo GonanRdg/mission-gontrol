@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CardFrame } from "~/components/ui/CardFrame";
 import { ConfirmDialog } from "~/components/ui/ConfirmDialog";
 import { ARCHIVE_ACTIVE_SESSION_EVENT } from "~/lib/design-meta";
-import { useResizablePanel } from "~/lib/use-resizable-panel";
 import { getElectron, isElectron } from "~/lib/electron";
 import { useHotkey } from "~/lib/use-hotkey";
 import { useFocusWithin } from "~/lib/use-focus-within";
@@ -22,17 +21,6 @@ export type OpenTerminal = TerminalDescriptor & {
   project: Project & { activeWorktreeId?: string | null; activeRuntimeScopeId?: string | null };
   task: Task;
 };
-
-// ~47 (painted) / ~54 (flat) columns: room for an agent's input box and status line.
-const MIN_WIDTH = 380;
-// Session list floor beside the panel: title, status and time stay readable.
-const SESSION_LIST_MIN_WIDTH = 320;
-
-/** Widest the panel may get: its row minus the session list floor. */
-function panelMaxWidth(panel: HTMLElement | null): number {
-  const row = panel?.parentElement;
-  return row ? row.clientWidth - SESSION_LIST_MIN_WIDTH : Number.POSITIVE_INFINITY;
-}
 
 export function TerminalPanel({
   active,
@@ -159,7 +147,7 @@ export function TerminalPanel({
   const focused = useFocusWithin(rootRef, [active?.taskId]);
 
   // Single-panel mirror of SessionGrid's focus spotlight. A focus request (e.g.
-  // a screenshot dropped on the docked terminal) makes the grid move the caret
+  // an image dropped on the docked terminal) makes the grid move the caret
   // into the target cell so the image can be captioned and sent without an
   // extra click; without this, the same drop in normal view pasted the image
   // but left the terminal unfocused. TerminalPanel and SessionGrid are never
@@ -194,18 +182,9 @@ export function TerminalPanel({
     return () => window.clearTimeout(poll);
   }, [gridFocusRequest, consumeGridFocusRequest, activeTaskId]);
 
-  // Bound by the live row width, not the window: the project rail beside the
-  // row is resizable, so any fixed reservation drifts out of date.
-  const maxSize = useCallback(() => panelMaxWidth(rootRef.current), []);
-  const { size: width, onMouseDown: onResizeMouseDown } = useResizablePanel({
-    storageKey: "mc:agentsPanelWidth",
-    axis: "x",
-    defaultSize: 560,
-    minSize: MIN_WIDTH,
-    maxSize,
-  });
-
   if (!active) return null;
+  // The panel fills its slot in the workspace grid; its width follows the
+  // rail column's resize handle.
   return (
     <CardFrame
       ref={rootRef}
@@ -213,36 +192,12 @@ export function TerminalPanel({
       data-session-terminal-panel
       data-task-id={active.taskId}
       style={{
-        width: expanded ? "100%" : width,
-        flex: expanded ? 1 : undefined,
-        // The row holds only the session list and this panel, so the caps are
-        // relative to it and hold between re-clamps (rail resize, reload with
-        // a width stored on a bigger screen). When the row can't fit both
-        // floors, min-width beats max-width: the terminal keeps its minimum
-        // and the session list takes what is left.
-        minWidth: expanded ? 0 : `min(${MIN_WIDTH}px, 100%)`,
-        maxWidth: expanded ? undefined : `calc(100% - ${SESSION_LIST_MIN_WIDTH}px)`,
+        minWidth: 0,
         display: "flex",
         flexDirection: "column",
-        flexShrink: 0,
         overflow: "visible",
       }}
     >
-      {!expanded && (
-        <div
-          onMouseDown={onResizeMouseDown}
-          title="Drag to resize"
-          style={{
-            position: "absolute",
-            left: -9,
-            top: 0,
-            bottom: 0,
-            width: 12,
-            cursor: "col-resize",
-            zIndex: 10,
-          }}
-        />
-      )}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <TerminalPane
           key={`${active.taskId}:${activeScopeKey ?? LOCAL_SCOPE_ID}`}

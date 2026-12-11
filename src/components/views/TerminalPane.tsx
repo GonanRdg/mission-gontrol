@@ -28,11 +28,7 @@ import {
 import { getElectron } from "~/lib/electron";
 import { useHideableMenu } from "~/lib/hideable-elements";
 import { enterFocusSession, takePendingRefocus } from "~/lib/focus-session";
-import { takePendingInitialInput } from "~/lib/voice-session-prompts";
-import {
-  VOICE_PASTE_TO_FOCUSED_SESSION_EVENT,
-  type VoicePasteToFocusedSessionDetail,
-} from "~/lib/voice-events";
+import { takePendingInitialInput } from "~/lib/session-initial-input";
 import { consumeIntentionalSessionClose } from "~/lib/intentional-session-close";
 import { DEFAULT_SESSION_ICON, isSessionIcon } from "~/lib/session-icons";
 import { isRemotePtyId } from "~/lib/pty-id";
@@ -1008,20 +1004,6 @@ export function TerminalPane({
           getActivePtyId: () => activePtyId,
         });
       }
-
-      const onVoicePaste = (event: Event) => {
-        const detail = (event as CustomEvent<VoicePasteToFocusedSessionDetail>).detail;
-        if (!detail?.text || !activePtyId) return;
-        const activeEl = document.activeElement;
-        if (!(activeEl instanceof HTMLElement) || !host.contains(activeEl)) return;
-        term.paste(detail.text);
-        term.focus();
-        detail.handled = true;
-      };
-      window.addEventListener(VOICE_PASTE_TO_FOCUSED_SESSION_EVENT, onVoicePaste);
-      subscriptions.push(() =>
-        window.removeEventListener(VOICE_PASTE_TO_FOCUSED_SESSION_EVENT, onVoicePaste),
-      );
 
       // If an agent process exits before it has had a chance to render its
       // first useful prompt, preserve the panel so the user can read the error.

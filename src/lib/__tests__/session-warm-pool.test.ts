@@ -51,7 +51,7 @@ describe("session-warm-pool", () => {
     expect(new Set(signatures).size).toBe(3);
   });
 
-  it("uses the explicitly selected agent's defaults for voice and action launches", () => {
+  it("uses the explicitly selected agent's defaults for seeded and action launches", () => {
     expect(defaultSessionPayload({ branch: "main", savedAgent: "claude-code", savedSkipPermissions: false },
       { codex: { skipPermissions: true, chrome: null } }, "codex"))
       .toEqual({ agent: "codex", branch: "main", skipPermissions: true, chrome: null, bareSession: false });
