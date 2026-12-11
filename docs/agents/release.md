@@ -4,7 +4,7 @@ This fork does not use the upstream release pipeline.
 
 ## This fork
 
-- **GitHub Actions is disabled** (workflows registered, 0 runs). Keep it that way: `auto-tag-release.yml` fires on every push to `main` and `release.yml` is wired to upstream's academy and Apple signing secrets, so enabling Actions produces failing runs and unwanted auto-tags.
+- **Only React Doctor runs in GitHub Actions.** `Auto tag release`, `CI` and `Release` are disabled per workflow. Keep them off: `auto-tag-release.yml` fires on every push to `main` and `release.yml` is wired to upstream's academy and Apple signing secrets, so enabling them produces failing runs and unwanted auto-tags. A push that edits `.github/workflows/` needs a token with Workflows write permission.
 - Releases are **built locally and published by hand**: build, `git tag -a vX && git push origin vX`, `gh release create`. Packaging rules (arch, signing, what breaks Intel): [packaging-macos.md](packaging-macos.md).
 - Builds are **unsigned and not notarized**; release notes must carry the Gatekeeper step.
 - Versioning is **calver `YYYY.M.D`** — upstream lives in `0.x` and patch-bumps every merge, so a dated version cannot collide. Must stay plain `X.Y.Z`: `scripts/lib/build-version.mjs` `nextPatch()` rejects anything else.
